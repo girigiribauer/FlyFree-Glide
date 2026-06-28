@@ -14,7 +14,7 @@
 .toggleTrack {
   position: absolute;
   inset: 0;
-  background: #ccc;
+  background: var(--color-gray-lighter-1);
   border-radius: 12px;
   cursor: pointer;
   transition: background 0.2s;
@@ -27,13 +27,13 @@
   height: 18px;
   left: 3px;
   top: 3px;
-  background: #fff;
+  background: var(--color-white);
   border-radius: 50%;
   transition: transform 0.2s;
 }
 
 .toggle input:checked + .toggleTrack {
-  background: #2961F5;
+  background: var(--color-primary-darker-1);
 }
 
 .toggle input:checked + .toggleTrack::after {

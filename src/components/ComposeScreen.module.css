@@ -5,7 +5,7 @@
   flex-direction: column;
   font-family: 'Noto Sans JP', sans-serif;
   position: relative;
-  background: #fff;
+  background: var(--color-white);
 }
 
 .popupBackdrop {
@@ -16,12 +16,13 @@
 
 /* ── Header ── */
 .header {
-  height: 60px;
-  background: #E9F4FF;
+  height: 52px;
+  background: var(--color-primary-lighter-4);
+  border-bottom: 1px solid var(--color-gray-lighter-2);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 12px;
+  padding: 0 8px;
   flex-shrink: 0;
   position: relative;
 }
@@ -36,12 +37,12 @@
   height: 36px;
   padding: 0 16px;
   border-radius: 18px;
-  border: 1px solid #ACB8B3;
+  border: 1px solid var(--color-gray);
   cursor: pointer;
   font-size: 13px;
   font-weight: bold;
   font-family: 'Noto Sans JP', sans-serif;
-  color: #6A747E;
+  color: var(--color-gray-darker-1);
   background: transparent;
 }
 
@@ -59,8 +60,8 @@
   font-size: 14px;
   font-weight: bold;
   font-family: 'Noto Sans JP', sans-serif;
-  color: #fff;
-  background: #0085FF;
+  color: var(--color-white);
+  background: var(--color-primary);
   transition: background 0.15s;
 }
 
@@ -69,11 +70,11 @@
 }
 
 .submitButtonDisabled {
-  background: #ACB8B3;
+  background: var(--color-gray);
 }
 
 .submitButtonPosting {
-  background: #7ABFFF;
+  background: var(--color-primary-lighter-2);
 }
 
 /* ── Body ── */
@@ -82,12 +83,12 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  padding: 40px 40px 20px;
+  padding: var(--space-32) var(--space-40);
   position: relative;
 }
 
 .dragging {
-  outline: 2px dashed #0085FF;
+  outline: 2px dashed var(--color-primary);
   outline-offset: -2px;
   border-radius: 4px;
 }
@@ -112,7 +113,7 @@
   font-size: 20px;
   font-family: 'Noto Sans JP', sans-serif;
   line-height: 1.4;
-  color: #292E34;
+  color: var(--color-gray-darker-3);
   white-space: pre-wrap;
   word-break: break-word;
   overflow-y: scroll;
@@ -148,14 +149,14 @@
   outline: none;
   font-size: 20px;
   color: transparent;
-  caret-color: #292E34;
+  caret-color: var(--color-gray-darker-3);
   font-family: 'Noto Sans JP', sans-serif;
   resize: none;
   background: transparent;
   line-height: 1.4;
   overflow-y: scroll;
   scrollbar-width: thin;
-  scrollbar-color: #BFCDD9 transparent;
+  scrollbar-color: var(--color-gray-lighter-1) transparent;
   padding: 0;
   margin: 0;
   box-sizing: border-box;
@@ -166,37 +167,36 @@
 }
 
 .textarea::-webkit-scrollbar-thumb {
-  background: #BFCDD9;
+  background: var(--color-gray-lighter-1);
   border-radius: 3px;
 }
 
 .textarea::placeholder {
-  color: #BFCDD9;
+  color: var(--color-gray-lighter-1);
 }
 
 /* ── Images ── */
 .images {
   display: flex;
-  gap: 8px;
+  gap: var(--space-8);
   flex-wrap: nowrap;
-  height: 73px;
+  height: 80px;
   flex-shrink: 0;
-  padding-top: 9px;
-  margin-top: 11px;
+  margin-top: var(--space-16);
 }
 
 .imageTile {
   position: relative;
-  width: 64px;
-  height: 64px;
+  width: 80px;
+  height: 80px;
   flex-shrink: 0;
 }
 
 .imageTileFrame {
-  width: 64px;
-  height: 64px;
+  width: 80px;
+  height: 80px;
   border-radius: 8px;
-  border: 1px solid #BFCDD9;
+  border: 1px solid var(--color-gray-lighter-1);
   background: white;
   overflow: hidden;
   position: relative;
@@ -204,23 +204,22 @@
 
 .imageTileImg {
   position: absolute;
-  top: 8px;
-  left: 8px;
-  width: 48px;
-  height: 48px;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
   display: block;
 }
 
 .imageRemove {
   position: absolute;
-  top: -7px;
-  right: -7px;
-  width: 18px;
-  height: 18px;
+  top: -6px;
+  right: -6px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
-  background: #6C8077;
-  color: #fff;
+  background: var(--color-gray-darker-1);
+  color: var(--color-white);
   border: none;
   cursor: pointer;
   font-size: 11px;
@@ -234,34 +233,35 @@
 /* ── Link card ── */
 .linkCardOuter {
   position: relative;
-  width: 400px;
-  margin-top: 20px;
+  width: 380px;
+  margin-top: var(--space-16);
   flex-shrink: 0;
 }
 
 .linkCard {
   display: flex;
   align-items: center;
-  height: 64px;
+  height: 80px;
   border-radius: 8px;
-  border: 1px solid #BFCDD9;
+  border: 1px solid var(--color-gray-lighter-1);
   overflow: hidden;
-  gap: 0;
+  gap: var(--space-8);
 }
 
 .linkCardThumb {
-  width: 85px;
-  height: 48px;
+  width: 78px;
+  height: 78px;
   object-fit: cover;
-  margin: 8px;
-  border-radius: 2px;
   flex-shrink: 0;
 }
 
 .linkCardText {
   flex: 1;
   min-width: 0;
-  padding: 8px 8px 8px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  padding: 0 8px 0 0;
 }
 
 .linkCardTitle {
@@ -271,13 +271,13 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: #292E34;
+  color: var(--color-gray-darker-3);
 }
 
 .linkCardHost {
   margin: 0;
   font-size: 14px;
-  color: #292E34;
+  color: var(--color-gray-darker-3);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -286,24 +286,24 @@
 .linkCardFetching {
   padding: 0 12px;
   font-size: 13px;
-  color: #6A747E;
+  color: var(--color-gray-darker-1);
 }
 
 .linkCardFailed {
   padding: 0 12px;
   font-size: 13px;
-  color: #6A747E;
+  color: var(--color-gray-darker-1);
 }
 
 .linkCardDismiss {
   position: absolute;
-  top: -7px;
-  right: -7px;
-  width: 18px;
-  height: 18px;
-  border-radius: 9px;
-  background: #6C8077;
-  color: #fff;
+  top: -6px;
+  right: -6px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--color-gray-darker-1);
+  color: var(--color-white);
   border: none;
   cursor: pointer;
   font-size: 11px;
@@ -318,9 +318,9 @@
 .chipsRow {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: var(--space-8);
   position: relative;
-  margin-top: 20px;
+  margin-top: var(--space-16);
   height: 50px;
   flex-shrink: 0;
   align-content: flex-start;
@@ -346,8 +346,8 @@
 
 .chipValue {
   padding: 1px 8px;
-  background: #EBF0F5;
-  color: #292E34;
+  background: var(--color-gray-lighter-3);
+  color: var(--color-gray-darker-3);
   font-size: 12px;
   font-family: 'Noto Sans JP', sans-serif;
   white-space: nowrap;
@@ -357,11 +357,11 @@
 /* ── Footer ── */
 .footer {
   height: 40px;
-  background: #E9F4FF;
-  border-top: 1px solid #6A747E;
+  background: var(--color-primary-lighter-4);
+  border-top: 1px solid var(--color-gray-lighter-2);
   display: flex;
   align-items: center;
-  padding: 0 12px;
+  padding: 0 8px;
   flex-shrink: 0;
   gap: 8px;
 }
@@ -376,7 +376,7 @@
 .footerRight {
   margin-left: auto;
   font-size: 12px;
-  color: #6A747E;
+  color: var(--color-gray-darker-1);
   cursor: pointer;
   background: none;
   border: none;
@@ -386,19 +386,19 @@
 .footerIcons {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-8);
 }
 
 .footerRightGroup {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-16);
   margin-left: auto;
 }
 
 .footerDetailBtn {
   font-size: 12px;
-  color: #6A747E;
+  color: var(--color-gray-darker-1);
   cursor: pointer;
   background: none;
   border: none;
@@ -443,31 +443,32 @@
 .counters {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-8);
 }
 
 .counter {
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 12px;
+  font-size: 16px;
   font-weight: 700;
-  font-family: 'Roboto Mono', monospace;
-  color: #ACB8B3;
+  line-height: 12px;
+  font-family: 'Roboto Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+  color: var(--color-gray-darker-1);
 }
 
 .counterOverLimit {
-  color: #EC4765;
+  color: var(--color-error);
 }
 
 .counterWarning {
-  color: #F5A623;
+  color: var(--color-warning);
 }
 
 .footerSpinner {
   width: 16px;
   height: 16px;
-  border: 2px solid #ACB8B3;
+  border: 2px solid var(--color-gray);
   border-top-color: transparent;
   border-radius: 50%;
   animation: spin 0.7s linear infinite;
@@ -482,15 +483,15 @@
 
 .footerMessage {
   font-size: 12px;
-  color: #6A747E;
+  color: var(--color-gray-darker-1);
 }
 
 .footerErrorIcon {
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: #EC4765;
-  color: #fff;
+  background: var(--color-error);
+  color: var(--color-white);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -501,7 +502,7 @@
 
 .footerErrorMsg {
   font-size: 12px;
-  color: #292E34;
+  color: var(--color-gray-darker-3);
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -514,7 +515,7 @@
   border: none;
   cursor: pointer;
   font-size: 12px;
-  color: #6A747E;
+  color: var(--color-gray-darker-1);
   padding: 0;
   flex-shrink: 0;
   white-space: nowrap;
@@ -525,7 +526,7 @@
   position: fixed;
   z-index: 200;
   width: 280px;
-  background: #fff;
+  background: var(--color-white);
   border-radius: 8px;
   box-shadow: 0 4px 16px rgba(41, 46, 52, 0.15);
   overflow: hidden;
@@ -536,7 +537,7 @@
 .mentionStatus {
   padding: 12px 16px;
   font-size: 13px;
-  color: #6A747E;
+  color: var(--color-gray-darker-1);
   font-family: 'Noto Sans JP', sans-serif;
 }
 
@@ -554,14 +555,14 @@
 }
 
 .mentionItemActive {
-  background: #EBF0F5;
+  background: var(--color-gray-lighter-3);
 }
 
 .mentionAvatar {
   width: 36px;
   height: 36px;
   border-radius: 18px;
-  background: #B0BEC5;
+  background: var(--color-gray);
   flex-shrink: 0;
   object-fit: cover;
   display: block;
@@ -576,7 +577,7 @@
 .mentionName {
   font-size: 14px;
   font-weight: 700;
-  color: #292E34;
+  color: var(--color-gray-darker-3);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -584,7 +585,7 @@
 
 .mentionHandle {
   font-size: 12px;
-  color: #6A747E;
+  color: var(--color-gray-darker-1);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

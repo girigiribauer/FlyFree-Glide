@@ -1,11 +1,44 @@
 :root {
+  /* === color palette (Figma DesignTokens) === */
+  /* primary */
+  --color-primary-lighter-4: #E9F4FF;
+  --color-primary-lighter-3: #C0E1FF;
+  --color-primary-lighter-2: #7ABFFF;
+  --color-primary-lighter-1: #369FFF;
   --color-primary: #0085FF;
-  --color-bg: #E9F4FF;
-  --color-text: #495159;
-  --color-border: #ACB8B3;
-  --color-separator: #BFCDD9;
-  --color-close: #6C8077;
+  --color-primary-darker-1: #2961F5;
+  --color-primary-darker-2: #144BDD;
+  --gradient-primary-d1to0: linear-gradient(180deg, #2961F5 0%, #0085FF 100%);
+  /* base */
   --color-white: #FFFFFF;
+  /* gray */
+  --color-gray-lighter-4: #F3F6FA;
+  --color-gray-lighter-3: #EBF0F5;
+  --color-gray-lighter-2: #E1E9F0;
+  --color-gray-lighter-1: #BFCDD9;
+  --color-gray: #ACB8B3;
+  --color-gray-darker-1: #6A747E;
+  --color-gray-darker-2: #495159;
+  --color-gray-darker-3: #292E34;
+  /* state */
+  --color-error: #EC4765;
+  --color-error-lighter-1: #FFF5F5;
+  --color-warning: #C5A01E;
+  --color-valid: #00AD64;
+  /* brand */
+  --color-x-primary: #FFFFFF;
+  --color-x-background: #000000;
+  --color-bluesky-primary: #FFFFFF;
+  --gradient-bluesky-background: linear-gradient(180deg, #0C7BFF 0%, #58B8FF 100%);
+
+  /* spacing scale (4px base) */
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-40: 40px;
 }
 
 *, *::before, *::after {
@@ -15,5 +48,5 @@
 html, body {
   margin: 0;
   padding: 0;
-  background: #E9F4FF;
+  background: var(--color-primary-lighter-4);
 }

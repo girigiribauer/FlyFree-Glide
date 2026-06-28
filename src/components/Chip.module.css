@@ -21,8 +21,8 @@
 
 .chipValue {
   padding: 1px 8px;
-  background: #EBF0F5;
-  color: #292E34;
+  background: var(--color-gray-lighter-3);
+  color: var(--color-gray-darker-3);
   font-size: 12px;
   font-family: 'Noto Sans JP', sans-serif;
   white-space: nowrap;
@@ -36,7 +36,7 @@
 
 .popup {
   width: 150px;
-  background: #F3F6FA;
+  background: var(--color-gray-lighter-4);
   box-shadow: 2px 2px 4px 0px rgba(41, 46, 52, 0.5);
   border-radius: 4px;
   overflow: hidden;
@@ -45,7 +45,7 @@
 .popupHeader {
   padding: 5px 10px 10px;
   font-size: 10px;
-  color: #ACB8B3;
+  color: var(--color-gray);
   font-weight: bold;
   font-family: 'Roboto', sans-serif;
 }
@@ -60,19 +60,19 @@
   font-size: 12px;
   font-weight: 700;
   font-family: 'Roboto', sans-serif;
-  color: #6A747E;
+  color: var(--color-gray-darker-1);
 }
 
 .popupItem:hover {
-  background: #EBF0F5;
+  background: var(--color-gray-lighter-3);
 }
 
 .popupItemActive {
-  color: #0085FF;
+  color: var(--color-primary);
 }
 
 .popupDivider {
   border: none;
-  border-top: 1px solid #D9D9D9;
+  border-top: 1px solid var(--color-gray-lighter-1);
   margin: 0;
 }
