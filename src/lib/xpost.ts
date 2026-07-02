@@ -95,6 +95,7 @@ export interface XDraftImage {
   data: string  // base64 encoded — browser.storage.session serializes Uint8Array as {} via JSON
   mimeType: string
   name: string
+  alt?: string
 }
 
 export interface XDraft {

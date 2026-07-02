@@ -165,7 +165,7 @@ describe('ComposeScreen — 投稿', () => {
         'https://bsky.app/profile/test/post/abc',
         {
           text: 'hello',
-          images: [{ data: 'AQID', mimeType: 'image/jpeg', name: 'photo.jpg' }],
+          images: [{ data: 'AQID', mimeType: 'image/jpeg', name: 'photo.jpg', alt: '' }],
         },
       )
     )

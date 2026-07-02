@@ -2,7 +2,7 @@ import { Agent } from '@atproto/api'
 import type { OAuthSession } from '@atproto/oauth-client-browser'
 import data from '@emoji-mart/data'
 import { init } from 'emoji-mart'
-import { batch, createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js'
+import { batch, createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from 'solid-js'
 
 import { useEmojiCursor } from '../hooks/useEmojiCursor'
 import { useImageEntries } from '../hooks/useImageEntries'
@@ -22,11 +22,12 @@ import { removeLinkCardUrl } from '../lib/urlHelpers'
 import { composeCliffhangerText, countXChars, uint8ToBase64, type XDraft } from '../lib/xpost'
 import Chip from './Chip'
 import styles from './ComposeScreen.module.css'
-import { BlueskyIcon, ChipLabelIcon, ChipLangIcon, ChipReactionIcon, ChipXIcon, CloseIcon, EmojiIcon, ImageIcon, XIcon } from './Icons'
+import { AltStatusIcon, BlueskyIcon, ChevronUpIcon, ChipLabelIcon, ChipLangIcon, ChipReactionIcon, ChipXIcon, CloseIcon, EmojiIcon, ImageIcon, XIcon } from './Icons'
 import UserMenu from './UserMenu'
 
 
 const MAX_X_CHARS = 280
+const MAX_ALT = 1000
 
 interface Props {
   session: OAuthSession
@@ -60,11 +61,46 @@ export default function ComposeScreen(props: Props) {
   const [dragging, setDragging] = createSignal(false)
   const [mentionQuery, setMentionQuery] = createSignal<string | null>(null)
   const [mentionPos, setMentionPos] = createSignal({ top: 0, left: 0 })
+  const [selectedImageIndex, setSelectedImageIndex] = createSignal<number | null>(null)
 
   let fileInputRef: HTMLInputElement | undefined
   let textareaRef: HTMLTextAreaElement | undefined
   let mirrorRef: HTMLDivElement | undefined
+  let altTextareaRef: HTMLTextAreaElement | undefined
   let dragCounter = 0
+
+  // ALT 編集モードかどうか。見た目の遷移はすべて body の altMode クラス＋CSS transition が担う。
+  const altMode = () => selectedImageIndex() !== null
+
+  // ALT パネルはフェードアウト中も内容を保つため、直近の選択インデックスを保持する
+  // （selectedImageIndex は解除時に null へ戻るが、パネルは薄れながら残るため）。
+  const [panelIndex, setPanelIndex] = createSignal(0)
+  createEffect(() => {
+    const i = selectedImageIndex()
+    if (i !== null) setPanelIndex(i)
+  })
+
+  function focusAltEditor() {
+    if (!altTextareaRef) return
+    altTextareaRef.focus({ preventScroll: true })
+    const end = altTextareaRef.value.length
+    altTextareaRef.setSelectionRange(end, end)
+  }
+
+  // 戻り時に本文へ戻さないと、非表示の alt 欄にフォーカスが残って入力が吸われる
+  function focusComposer() {
+    textareaRef?.focus({ preventScroll: true })
+  }
+
+  createEffect(on(selectedImageIndex, idx => {
+    requestAnimationFrame(() => (idx === null ? focusComposer() : focusAltEditor()))
+  }, { defer: true }))
+
+  // サムネイルをクリックで選択。選択中のものを再クリックしたら解除（null）へトグルする。
+  function selectImage(index: number) {
+    if (posting()) return
+    setSelectedImageIndex(prev => (prev === index ? null : index))
+  }
 
   const images = useImageEntries()
   const linkCard = useLinkCard(text)
@@ -81,7 +117,9 @@ export default function ComposeScreen(props: Props) {
     linkCard.scheduleDetection(props.initialText)
 
     function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') setOpenPopup(null)
+      if (e.key !== 'Escape' || e.isComposing) return
+      if (openPopup() !== null) setOpenPopup(null)
+      else if (selectedImageIndex() !== null) setSelectedImageIndex(null)
     }
     document.addEventListener('keydown', handleKeyDown)
     onCleanup(() => document.removeEventListener('keydown', handleKeyDown))
@@ -218,18 +256,9 @@ export default function ComposeScreen(props: Props) {
       e.stopPropagation()
       return
     }
-    if (e.metaKey && e.key === 'Enter') {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
       e.preventDefault()
       void post()
-    }
-    if (e.ctrlKey && e.key === 'a') {
-      e.preventDefault()
-      ;(e.currentTarget as HTMLTextAreaElement).setSelectionRange(0, 0)
-    }
-    if (e.ctrlKey && e.key === 'e') {
-      e.preventDefault()
-      const len = (e.currentTarget as HTMLTextAreaElement).value.length
-      ;(e.currentTarget as HTMLTextAreaElement).setSelectionRange(len, len)
     }
   }
 
@@ -274,7 +303,7 @@ export default function ComposeScreen(props: Props) {
       await new Promise(r => setTimeout(r, 1500))
       const entries = images.imageEntries()
       const optimizedImages = entries.length > 0
-        ? await Promise.all(entries.map(({ file }) => optimizeImage(file, MAX_IMAGE_SIZE)))
+        ? await Promise.all(entries.map(async (e) => ({ ...(await optimizeImage(e.file, MAX_IMAGE_SIZE)), alt: e.alt })))
         : []
       const fakeBskyUrl = 'https://bsky.app'
       const rawText = text().trim()
@@ -284,6 +313,7 @@ export default function ComposeScreen(props: Props) {
           data: uint8ToBase64(img.data),
           mimeType: img.mimeType,
           name: entries[i].file.name,
+          alt: entries[i].alt,
         })),
       }
       props.onPost(fakeBskyUrl, xDraft)
@@ -301,7 +331,7 @@ export default function ComposeScreen(props: Props) {
     try {
       const agent = new Agent(props.session)
       const entries = images.imageEntries()
-      const optimizedImages = await Promise.all(entries.map(({ file }) => optimizeImage(file, MAX_IMAGE_SIZE)))
+      const optimizedImages = await Promise.all(entries.map(async (e) => ({ ...(await optimizeImage(e.file, MAX_IMAGE_SIZE)), alt: e.alt })))
       const card = linkCard.linkCard()
       const cardEnabled = linkCard.detectedUrl() !== null && linkCard.detectedUrl() !== linkCard.dismissedUrl()
       const cardArg: LinkCard | null | undefined = !cardEnabled || images.imageEntries().length > 0
@@ -323,6 +353,7 @@ export default function ComposeScreen(props: Props) {
           data: uint8ToBase64(img.data),
           mimeType: img.mimeType,
           name: entries[i].file.name,
+          alt: entries[i].alt,
         })),
       }
       batch(() => {
@@ -385,12 +416,22 @@ export default function ComposeScreen(props: Props) {
       {/* Body */}
       <div
         class={styles.body}
-        classList={{ [styles.dragging]: dragging() }}
+        classList={{ [styles.dragging]: dragging(), [styles.altMode]: altMode() }}
       >
         <Show when={posting()}>
           <div class={styles.overlay} />
         </Show>
 
+        <Show when={images.imageEntries().length > 0}>
+          <button
+            class={styles.altBack}
+            type="button"
+            aria-label="投稿に戻る"
+            onClick={() => setSelectedImageIndex(null)}
+          ><ChevronUpIcon /></button>
+        </Show>
+
+        {/* Row 1: 本文入力（ALT編集時はグリッド行ごと潰れて画像がせり上がる） */}
         <div class={styles.textareaWrapper}>
           <div
             class={styles.textareaMirror}
@@ -411,20 +452,33 @@ export default function ComposeScreen(props: Props) {
           />
         </div>
 
+        {/* Row 2: 画像列＋下段（チップ / ALTパネル） */}
+        <div class={styles.mainArea}>
         <Show when={images.imageEntries().length > 0}>
           <div class={styles.images}>
             <For each={images.imageEntries()}>
               {(entry, i) => (
                 <div class={styles.imageTile}>
-                  <div class={styles.imageTileFrame}>
+                  <div
+                    class={styles.imageTileFrame}
+                    classList={{ [styles.imageTileFrameSelected]: i() === selectedImageIndex() }}
+                    onClick={() => selectImage(i())}
+                  >
                     <img src={entry.previewUrl} alt={entry.file.name} class={styles.imageTileImg} />
                   </div>
                   <button
                     class={styles.imageRemove}
                     type="button"
-                    onClick={() => images.removeImage(i())}
+                    onClick={() => { images.removeImage(i()); setSelectedImageIndex(null) }}
                     disabled={posting()}
                   ><CloseIcon /></button>
+                  <button
+                    class={styles.imageAlt}
+                    type="button"
+                    aria-label="代替テキストを編集"
+                    onClick={() => setSelectedImageIndex(i())}
+                    disabled={posting()}
+                  ><AltStatusIcon edited={(entry.alt ?? '').trim().length > 0} /></button>
                 </div>
               )}
             </For>
@@ -463,7 +517,9 @@ export default function ComposeScreen(props: Props) {
           </div>
         </Show>
 
-        {/* Chips */}
+        {/* 下段: チップ（通常）⇄ ALTパネル（編集）を重ねてクロスフェード */}
+        <div class={styles.subArea}>
+        <div class={styles.subLayer} classList={{ [styles.subLayerActive]: !altMode() }}>
         <div class={styles.chipsRow}>
           <Chip
             icon={<ChipLangIcon />}
@@ -506,6 +562,32 @@ export default function ComposeScreen(props: Props) {
               <span class={styles.chipValue}>{t('cliffhangerOn')}</span>
             </button>
           </Show>
+        </div>
+        </div>
+        <Show when={images.imageEntries().length > 0}>
+        <div class={styles.subLayer} classList={{ [styles.subLayerActive]: altMode() }}>
+        <div class={styles.altPanel}>
+          <div class={styles.altTabs}>
+            <button class={`${styles.altTab} ${styles.altTabActive}`} type="button">ALT</button>
+          </div>
+          <div class={styles.altInputArea}>
+            <textarea
+              class={styles.altInput}
+              maxlength={MAX_ALT}
+              placeholder="代替テキストを入力"
+              value={images.imageEntries()[panelIndex()]?.alt ?? ''}
+              onInput={e => images.setAlt(panelIndex(), e.currentTarget.value)}
+              ref={altTextareaRef}
+              disabled={posting()}
+            />
+            <span class={styles.altCounter}>
+              {(images.imageEntries()[panelIndex()]?.alt ?? '').length}/{MAX_ALT}
+            </span>
+          </div>
+        </div>
+        </div>
+        </Show>
+        </div>
         </div>
       </div>
 

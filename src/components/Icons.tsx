@@ -1,8 +1,39 @@
+import { Show } from 'solid-js'
+
+// ALT の状態インジケータ。枠のみ＝未入力 / 中央に緑ドット＝入力済み（Figma AltLabel）
+export function AltStatusIcon(props: { edited?: boolean; size?: number }) {
+  return (
+    <svg width={props.size ?? 12} height={props.size ?? 12} viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect x="1" y="1" width="10" height="10" rx="5" fill="var(--color-white)" stroke="currentColor" stroke-width="2"/>
+      <Show when={props.edited}>
+        <rect x="3.5" y="3.5" width="5" height="5" rx="2.5" fill="var(--color-valid)"/>
+      </Show>
+    </svg>
+  )
+}
+
 export function CloseIcon({ size = 10 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 10 10" fill="none" xmlns="http://www.w3.org/2000/svg">
       <line x1="1.5" y1="1.5" x2="8.5" y2="8.5" stroke="white" stroke-width="1.8" stroke-linecap="round"/>
       <line x1="8.5" y1="1.5" x2="1.5" y2="8.5" stroke="white" stroke-width="1.8" stroke-linecap="round"/>
+    </svg>
+  )
+}
+
+export function ChevronUpIcon({ size = 10 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 10 10" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M2 6.25L5 3.25L8 6.25" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  )
+}
+
+// 上向き三角（▲）。閉じている状態は CSS で rotate(180deg) して ▼ にする。
+export function CaretIcon({ size = 9 }: { size?: number }) {
+  return (
+    <svg width={size} height={size * 7 / 9} viewBox="0 0 9 7" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M3.58803 0.484049C4.02551 -0.147036 4.95861 -0.147035 5.39609 0.484051L8.71612 5.27337C9.22182 6.00287 8.69973 7.00006 7.81209 7.00006L1.17203 7.00006C0.284397 7.00006 -0.237696 6.00287 0.268003 5.27337L3.58803 0.484049Z" fill="currentColor"/>
     </svg>
   )
 }

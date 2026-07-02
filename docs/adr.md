@@ -58,6 +58,62 @@ input.dispatchEvent(new Event('change', { bubbles: true }))
 
 ---
 
+## X alt injection
+
+### Adopted: route editor + native value setter + structural nav
+
+Alt text has no API — it is set by driving X's image editor. `altTextWrapper`
+(`<a href="/compose/post/media">`) opens the editor directly on the ALT tab (SPA navigation;
+the compose view stays mounted behind it).
+
+The alt field is a plain `<textarea>`, so value injection uses the React-controlled-input
+technique — native value setter + `input` event — not the ClipboardEvent used for the tweet box.
+
+```ts
+const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set
+setter?.call(el, value)
+el.dispatchEvent(new Event('input', { bubbles: true }))
+```
+
+Multiple images are one editor carousel: navigate with "Next image", wait for `altTextInput`
+to remount, set each, then `endEditingButton` commits all and `app-bar-back` returns.
+
+### Rejected alternatives
+
+| Approach | Reason |
+|---|---|
+| ClipboardEvent paste (as for text) | alt is a plain `<textarea>`; a synthetic paste inserts nothing |
+| `input.value = x` directly | React's value tracker is bypassed; onChange never fires, Save stays disabled |
+| `[aria-label="Next image"]` for the nav button | aria-label is localized — breaks on non-English X |
+| `document.querySelector` for editor controls | the compose carousel (`ScrollSnap-next`) stays in the DOM during editing and gets grabbed instead |
+
+### Locale-independent next-image button
+
+"Next image" has no testid and a localized aria-label. It is found structurally: within the
+editor header (the ancestor of Save that also contains `app-bar-back`), the order is
+`[app-bar-back, Previous image, Next image, Save]`, so the button immediately before
+`endEditingButton` is Next image — see `altNextImageButton()`. To re-derive after an X change:
+
+```js
+const save = document.querySelector('[data-testid="endEditingButton"]')
+const back = document.querySelector('[data-testid="app-bar-back"]')
+let h = save; while (h && !h.contains(back)) h = h.parentElement
+;[...h.querySelectorAll('button')].forEach((b, i) => console.log(i, b.getAttribute('data-testid'), b.getAttribute('aria-label')))
+```
+
+### What would break this
+
+- testid changes: `altTextWrapper` / `altTextInput` / `endEditingButton` / `app-bar-back`
+- editor header button order changes (re-check `altNextImageButton()`)
+- the editor stops being a route, or compose unmounts during editing (scoping assumes both coexist)
+- React stops updating on the `input` event for the alt textarea
+
+### Alt length
+
+One alt value is sent to both platforms. The field is capped at 1000 (X's limit; Bluesky allows 2000), so the shared value never exceeds X's.
+
+---
+
 ## Injection order and error isolation
 
 ### Text before image
@@ -114,6 +170,8 @@ Playwright loads the static fixture HTML (no x.com, no account needed) and drive
 ### Limitations
 
 The fixture reflects the DOM at the time it was recorded. If x.com changes its DOM structure, the fixture must be re-recorded with `npm run test:e2e:update-fixture`. The E2E tests verify that the injection logic works against the recorded structure — they do not guarantee the live x.com DOM still matches.
+
+The fixture reproduces DOM **structure and mutations**, but not the page's React **event-handling semantics**. Whether a field accepts a synthetic `paste` vs. requires a native-setter `input` event, or whether a control coexists with a duplicate elsewhere in the DOM, can only be confirmed against live x.com — these were the two bugs the alt injection hit that the fixture initially could not surface. The alt-editor harness in `generate-fixture.mjs` is therefore hand-modeled to match observed real behavior (the alt textarea responds only to `input`; the editor header order is `[back, prev, next, save]`). The E2E then guards regressions against that model, but live verification stays the source of truth for injection behavior.
 
 ---
 

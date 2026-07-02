@@ -5,6 +5,7 @@ export interface OptimizedImage {
   mimeType: string
   width: number
   height: number
+  alt?: string
 }
 
 export function calcResizeDimensions(

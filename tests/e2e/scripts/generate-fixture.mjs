@@ -79,6 +79,53 @@ const fixtureHtml = `<!DOCTYPE html>
       }
     })()
   </script>
+
+  <!-- ALT 注入ハーネス：確定 testid から合成（実 DOM 記録があれば差し替え可）。
+       altTextWrapper クリック→編集画面、next で altTextInput を再マウント、
+       endEditingButton で window.__altSaved に確定値を保存 -->
+  <a data-testid="altTextWrapper" href="#" style="display:none">ALT</a>
+  <div id="alt-editor" style="display:none"></div>
+  <script>
+    ;(function () {
+      var slide = 0
+      var alts = []
+      var wrapper = document.querySelector('[data-testid="altTextWrapper"]')
+      var editor = document.getElementById('alt-editor')
+      function mount() {
+        // 実 X のヘッダー並びを再現: [app-bar-back, Previous image, Next image, Save]
+        editor.innerHTML =
+          '<div>' +
+            '<button data-testid="app-bar-back">back</button>' +
+            '<button aria-label="Previous image">prev</button>' +
+            '<button aria-label="Next image">next</button>' +
+            '<button data-testid="endEditingButton">Save</button>' +
+          '</div>' +
+          '<textarea data-testid="altTextInput"></textarea>'
+        var input = editor.querySelector('[data-testid="altTextInput"]')
+        // 実物の素 textarea に倣い synthetic paste は無視。input（native setter）のみ受理。
+        input.addEventListener('input', function () {
+          alts[slide] = input.value
+        })
+        editor.querySelector('[aria-label="Next image"]').addEventListener('click', function () {
+          slide++
+          mount()
+        })
+        editor.querySelector('[data-testid="endEditingButton"]').addEventListener('click', function () {
+          window.__altSaved = alts.slice()
+        })
+        editor.querySelector('[data-testid="app-bar-back"]').addEventListener('click', function () {
+          editor.style.display = 'none'
+        })
+      }
+      wrapper.addEventListener('click', function (e) {
+        e.preventDefault()
+        slide = 0
+        alts = []
+        editor.style.display = 'block'
+        mount()
+      })
+    })()
+  </script>
 </body>
 </html>
 `

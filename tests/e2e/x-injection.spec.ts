@@ -63,3 +63,34 @@ test('image is injected into X compose window', async ({}, testInfo) => {
 
   await context.close()
 })
+
+test('alt is injected per image into the X editor', async ({}, testInfo) => {
+  const browserName = testInfo.project.name as BrowserName
+  const context = await launch(browserName)
+  const page = await openComposePage(context)
+
+  // 1x1 透過 PNG の base64
+  const pngBase64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+
+  await page.evaluate((b64) => {
+    window.postMessage(
+      {
+        type: 'flyfree:inject',
+        draft: {
+          text: '',
+          images: [
+            { data: b64, mimeType: 'image/png', name: 'a.png', alt: 'foo' },
+            { data: b64, mimeType: 'image/png', name: 'b.png', alt: 'bar' },
+          ],
+        },
+      },
+      'https://x.com',
+    )
+  }, pngBase64)
+
+  await page.waitForFunction(() => (window as any).__altSaved !== undefined, undefined, { timeout: 15_000 })
+  const saved = await page.evaluate(() => (window as any).__altSaved)
+  expect(saved).toEqual(['foo', 'bar'])
+
+  await context.close()
+})

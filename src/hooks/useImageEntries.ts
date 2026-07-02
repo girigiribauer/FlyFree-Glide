@@ -5,6 +5,7 @@ import { MAX_POST_IMAGES } from '../lib/constants'
 export interface ImageEntry {
   file: File
   previewUrl: string
+  alt: string
 }
 
 export function useImageEntries() {
@@ -18,7 +19,7 @@ export function useImageEntries() {
     setImageEntries(prev => {
       const newEntries = imageFiles
         .slice(0, MAX_POST_IMAGES - prev.length)
-        .map(f => ({ file: f, previewUrl: URL.createObjectURL(f) }))
+        .map(f => ({ file: f, previewUrl: URL.createObjectURL(f), alt: '' }))
       return [...prev, ...newEntries]
     })
   }
@@ -28,10 +29,14 @@ export function useImageEntries() {
     setImageEntries(prev => prev.filter((_, i) => i !== index))
   }
 
+  function setAlt(index: number, alt: string) {
+    setImageEntries(prev => prev.map((e, i) => (i === index ? { ...e, alt } : e)))
+  }
+
   function clearEntries() {
     imageEntries().forEach(e => URL.revokeObjectURL(e.previewUrl))
     setImageEntries([])
   }
 
-  return { imageEntries, addFiles, removeImage, clearEntries }
+  return { imageEntries, addFiles, removeImage, setAlt, clearEntries }
 }

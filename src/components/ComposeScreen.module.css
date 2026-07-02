@@ -80,11 +80,21 @@
 /* ── Body ── */
 .body {
   flex: 1;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-rows: 1fr auto; /* 本文 | 画像＋下段 */
+  row-gap: var(--space-16);
   overflow: hidden;
   padding: var(--space-32) var(--space-40);
   position: relative;
+  transition:
+    grid-template-rows var(--anim-dur) var(--anim-ease),
+    row-gap var(--anim-dur) var(--anim-ease);
+}
+
+/* ALT編集モード: 本文行を 0fr に潰し、画像を最上部へせり上げる */
+.altMode {
+  grid-template-rows: 0fr auto;
+  row-gap: 0;
 }
 
 .dragging {
@@ -102,9 +112,18 @@
 }
 
 .textareaWrapper {
-  flex: 1;
   position: relative;
   min-height: 0;
+  overflow: hidden;
+  transition:
+    opacity var(--anim-dur) var(--anim-ease),
+    transform var(--anim-dur) var(--anim-ease);
+}
+
+/* 本文は上へ抜けながら消える（行の潰れと合わせて「上にスライド」に見せる） */
+.altMode .textareaWrapper {
+  opacity: 0;
+  transform: translateY(-12px);
 }
 
 .textareaMirror {
@@ -116,7 +135,7 @@
   color: var(--color-gray-darker-3);
   white-space: pre-wrap;
   word-break: break-word;
-  overflow-y: scroll;
+  overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: transparent transparent;
   pointer-events: none;
@@ -125,8 +144,20 @@
   box-sizing: border-box;
 }
 
+.textareaMirror::-webkit-scrollbar {
+  width: 5px;
+}
+
 .textareaMirror::-webkit-scrollbar-thumb {
   background: transparent;
+}
+
+/* Windows Chrome はスクロールバーの増減ボタン（上下三角）を出すので消す */
+.textareaMirror::-webkit-scrollbar-button,
+.textarea::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 .facetTag {
@@ -154,7 +185,7 @@
   resize: none;
   background: transparent;
   line-height: 1.4;
-  overflow-y: scroll;
+  overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--color-gray-lighter-1) transparent;
   padding: 0;
@@ -175,6 +206,14 @@
   color: var(--color-gray-lighter-1);
 }
 
+/* ── Main area (画像＋下段) ── */
+.mainArea {
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-16);
+  min-height: 0;
+}
+
 /* ── Images ── */
 .images {
   display: flex;
@@ -182,7 +221,6 @@
   flex-wrap: nowrap;
   height: 80px;
   flex-shrink: 0;
-  margin-top: var(--space-16);
 }
 
 .imageTile {
@@ -196,17 +234,31 @@
   width: 80px;
   height: 80px;
   border-radius: 8px;
-  border: 1px solid var(--color-gray-lighter-1);
   background: white;
   overflow: hidden;
   position: relative;
+  cursor: pointer;
 }
 
-.imageTileImg {
+/* border は画像の上にオーバーレイで描く（要素の border だと box-border で画像が縮むため）。
+   未選択 1px / 選択 2px、いずれも画像サイズ・タイルサイズは 80px 固定で不変。 */
+.imageTileFrame::after {
+  content: '';
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
+  border-radius: 8px;
+  border: 1px solid var(--color-gray-lighter-1);
+  pointer-events: none;
+}
+
+/* img は置換要素なので width/height を明示しないと元画像の実寸のままになる。
+   フレーム 80px の内側 1px を除いた 78×78 に cover で縮小する。 */
+.imageTileImg {
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  width: 78px;
+  height: 78px;
   object-fit: cover;
   display: block;
 }
@@ -234,7 +286,6 @@
 .linkCardOuter {
   position: relative;
   width: 380px;
-  margin-top: var(--space-16);
   flex-shrink: 0;
 }
 
@@ -314,13 +365,39 @@
   line-height: 1;
 }
 
+/* ── Sub area: チップ ⇄ ALTパネルのクロスフェード ── */
+/* 2つを同じ場所に重ね、高さだけ transition。中身の入れ替えは opacity で行う。 */
+.subArea {
+  position: relative;
+  height: 50px; /* チップ列の高さ */
+  transition: height var(--anim-dur) var(--anim-ease);
+}
+
+.altMode .subArea {
+  height: 112px; /* ALTパネルの高さ */
+}
+
+.subLayer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--anim-dur) var(--anim-ease);
+}
+
+.subLayerActive {
+  opacity: 1;
+  pointer-events: auto;
+}
+
 /* ── Chips ── */
 .chipsRow {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-8);
   position: relative;
-  margin-top: var(--space-16);
   height: 50px;
   flex-shrink: 0;
   align-content: flex-start;
@@ -352,6 +429,141 @@
   font-family: 'Noto Sans JP', sans-serif;
   white-space: nowrap;
   line-height: 18px;
+}
+
+/* ── Alt edit mode ── */
+.altBack {
+  position: absolute;
+  left: 10px;
+  top: var(--space-32);
+  z-index: 6;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--color-white);
+  border: 2px solid var(--color-gray);
+  color: var(--color-gray);
+  cursor: pointer;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* 画像のせり上がりに合わせて下から滑り込んで出る */
+  opacity: 0;
+  transform: translateY(8px);
+  pointer-events: none;
+  transition:
+    opacity var(--anim-dur) var(--anim-ease),
+    transform var(--anim-dur) var(--anim-ease);
+}
+
+.altMode .altBack {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.imageTileFrameSelected::after {
+  border-width: 2px;
+  border-color: var(--color-primary-darker-1);
+}
+
+/* ALT 状態インジケータ（未入力=枠のみ / 入力済=緑ドット）。
+   アイコンは 12px・左下 left4/bottom4（Figma）。当たり判定は少し広く 16px。 */
+.imageAlt {
+  position: absolute;
+  left: 2px;
+  bottom: 2px;
+  width: 16px;
+  height: 16px;
+  color: var(--color-gray-darker-1); /* 枠線の色 */
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.altPanel {
+  display: flex;
+  gap: var(--space-8);
+  align-items: flex-start;
+}
+
+.altTabs {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex-shrink: 0;
+  width: 72px;
+}
+
+.altTab {
+  height: 24px;
+  border: none;
+  border-left: 4px solid var(--color-gray-lighter-2);
+  background: transparent;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Noto Sans JP', sans-serif;
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--color-primary);
+}
+
+.altTabActive {
+  border-left-color: var(--color-primary-darker-1);
+  background: var(--color-primary-lighter-4);
+}
+
+.altInputArea {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.altInput {
+  width: 100%;
+  height: 90px;
+  border: 1px solid var(--color-gray);
+  border-radius: 3px;
+  background: var(--color-white);
+  font-family: 'Noto Sans JP', sans-serif;
+  font-size: 16px;
+  color: var(--color-gray-darker-2);
+  padding: 3px 4px;
+  resize: none;
+  box-sizing: border-box;
+}
+
+.altInput::placeholder {
+  color: var(--color-gray);
+}
+
+.altCounter {
+  align-self: flex-end;
+  font-family: 'Roboto Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+  font-weight: 700;
+  font-size: 12px;
+  line-height: 12px;
+  color: var(--color-gray);
+}
+
+/* ── Reduced motion: 遷移を無効化 ── */
+@media (prefers-reduced-motion: reduce) {
+  .body,
+  .textareaWrapper,
+  .subArea,
+  .subLayer,
+  .altBack {
+    transition: none;
+  }
 }
 
 /* ── Footer ── */

@@ -25,6 +25,60 @@ function captureHtml(container: Element): string {
   return clone.outerHTML
 }
 
+// ALT 編集画面は aria-modal でも sheetDialog でもなく、固定セレクタに当たらない場所に
+// ルート遷移で出る。altTextInput（textarea）本体を起点に親をたどり、保存ボタン
+// (endEditingButton) を含む塊＝編集画面のルートを掴んで採取する。
+function captureAltEditorFrom(input: Element): string {
+  let el: Element = input
+  for (let i = 0; i < 12; i++) {
+    const p = el.parentElement
+    if (!p || p === document.body) break
+    el = p
+    if (el.querySelector('[data-testid="endEditingButton"]')) break
+  }
+  return captureHtml(el)
+}
+
+// 記録モードで「ALT を手で入力・保存」する余地を残すための待機 UI。
+// ボタンが押される（または 5 分でタイムアウト）まで解決しない。
+function waitForManualAltDone(showBanner: (msg: string) => void): Promise<void> {
+  return new Promise(resolve => {
+    const panel = document.createElement('div')
+    Object.assign(panel.style, {
+      position: 'fixed', bottom: '16px', left: '50%', transform: 'translateX(-50%)',
+      background: 'rgba(29,29,29,0.6)', color: '#fff', padding: '12px 16px',
+      borderRadius: '8px', fontSize: '14px', zIndex: '99999',
+      boxShadow: '0 4px 12px rgba(0,0,0,0.3)', display: 'flex',
+      gap: '12px', alignItems: 'center', maxWidth: '480px',
+      backdropFilter: 'blur(2px)',
+    })
+    const label = document.createElement('span')
+    label.textContent = '記録モード: ALT を入力したら「記録を保存」（編集画面は自動で撮ります）→'
+    const btn = document.createElement('button')
+    btn.textContent = '記録を保存'
+    Object.assign(btn.style, {
+      background: '#1d9bf0', color: '#fff', border: 'none',
+      borderRadius: '9999px', padding: '8px 16px', cursor: 'pointer',
+      fontSize: '14px', fontWeight: 'bold', whiteSpace: 'nowrap',
+    })
+    let done = false
+    const finishUp = () => {
+      if (done) return
+      done = true
+      clearTimeout(timer)
+      panel.remove()
+      resolve()
+    }
+    btn.addEventListener('click', finishUp)
+    panel.append(label, btn)
+    document.body.appendChild(panel)
+    const timer = setTimeout(() => {
+      showBanner('ALT 操作の待機がタイムアウトしました。現時点の状態で記録します。')
+      finishUp()
+    }, 5 * 60_000)
+  })
+}
+
 type MutationEntry = {
   type: string
   target: string
@@ -104,7 +158,7 @@ function save(data: object, showBanner: (msg: string) => void): Promise<void> {
 
 export interface RecordingSession {
   checkpoint(): void
-  finish(): Promise<void>
+  finish(opts?: { captureAlt?: boolean }): Promise<void>
 }
 
 export async function startRecordingSession(
@@ -128,17 +182,45 @@ export async function startRecordingSession(
       textMutations = obs.stop()
       obs2 = startObserver(container)
     },
-    async finish() {
+    async finish(opts) {
       const afterImage = captureHtml(container)
       const imageMutations = obs2?.stop() ?? null
+
+      // ALT フェーズ：body 全体を観測し、ユーザーが手で ALT を開く→入力→保存する
+      // 一連の DOM 変化を採取する。専用 UI かインライン入力かはここで判明する。
+      let afterAlt: string | null = null
+      let altMutations: MutationEntry[] | null = null
+      if (opts?.captureAlt) {
+        const altObs = startObserver(document.body)
+        // 「記録を保存」を押す瞬間に編集画面に居るとは限らない（戻ってから押す等）。
+        // 押すタイミングに依存せず、altTextInput が出ている間は撮り続けて最新（=入力済み）
+        // の編集画面スナップショットを保持する。
+        const poll = setInterval(() => {
+          const input = document.querySelector('[data-testid="altTextInput"]')
+          if (input) afterAlt = captureAltEditorFrom(input)
+        }, 500)
+        await waitForManualAltDone(showBanner)
+        clearInterval(poll)
+        altMutations = altObs.stop()
+        // 一度も編集画面を捕まえられなかった場合の保険として body 全体を残す。
+        if (!afterAlt) afterAlt = '<!-- editor never captured -->\n' + captureHtml(document.body)
+      }
+
+      // ALT を開くボタンはサムネ描画後に出るため、compose ボックスを後追いで再採取する。
+      // ダイアログを開いたまま保存すれば、背後に残るこのボックスに開閉ボタンが含まれる。
+      const afterAltCompose = captureHtml(container)
+
       await save(
         {
           recorded_at: new Date().toISOString(),
           initial,
           after_text_injection: afterText,
           after_image_injection: afterImage,
+          after_alt_injection: afterAlt,
+          after_alt_compose: afterAltCompose,
           text_mutations: textMutations,
           image_mutations: imageMutations,
+          alt_mutations: altMutations,
         },
         showBanner,
       )

@@ -4,7 +4,7 @@ import { createSignal, onCleanup, Show } from 'solid-js'
 import { OAuthCancelledError, startOAuthFlow } from '../lib/auth'
 import { t } from '../lib/i18n'
 import styles from './AuthModal.module.css'
-import { CloseIcon } from './Icons'
+import { CaretIcon, CloseIcon } from './Icons'
 
 interface Props {
   closeable: boolean
@@ -48,34 +48,36 @@ export default function AuthModal(props: Props) {
       </Show>
       <div class={styles.contents}>
         <h1 class={styles.title}>{t('loginTitle')}</h1>
-        <div class={styles.account}>
-          <div class={styles.labelRow}>
-            <span class={styles.labelText}>{t('bskyAccountName')}</span>
-            <button class={styles.toggleButton} onClick={() => setShowPds(v => !v)} aria-label={t('pdsToggleAriaLabel')}>
-              {showPds() ? '▲' : '▼'}
+        <div class={styles.accountGroup}>
+          <div class={styles.account}>
+            <button class={styles.labelToggle} onClick={() => setShowPds(v => !v)} aria-label={t('pdsToggleAriaLabel')}>
+              <span class={styles.labelText}>{t('bskyAccountName')}</span>
+              <span class={styles.caret} classList={{ [styles.caretOpen]: showPds() }}><CaretIcon /></span>
             </button>
+            <input
+              class={styles.input}
+              type="text"
+              placeholder="example.bsky.social"
+              value={handle()}
+              onInput={e => setHandle(e.currentTarget.value)}
+              onKeyDown={e => e.key === 'Enter' && login()}
+            />
           </div>
-          <input
-            class={styles.input}
-            type="text"
-            placeholder="example.bsky.social"
-            value={handle()}
-            onInput={e => setHandle(e.currentTarget.value)}
-            onKeyDown={e => e.key === 'Enter' && login()}
-          />
-        </div>
-        <div class={showPds() ? styles.pdsSection : styles.pdsSectionHidden}>
-          <div class={styles.labelRow}>
-            <span class={styles.labelText}>{t('pdsChange')}</span>
+          <div class={styles.pdsCollapse} classList={{ [styles.pdsCollapseOpen]: showPds() }}>
+            <div class={styles.pdsInner}>
+              <div class={styles.labelRow}>
+                <span class={styles.labelText}>{t('pdsChange')}</span>
+              </div>
+              <input
+                class={styles.input}
+                type="text"
+                placeholder="bsky.social"
+                value={pds()}
+                onInput={e => setPds(e.currentTarget.value)}
+                onKeyDown={e => e.key === 'Enter' && login()}
+              />
+            </div>
           </div>
-          <input
-            class={styles.input}
-            type="text"
-            placeholder="bsky.social"
-            value={pds()}
-            onInput={e => setPds(e.currentTarget.value)}
-            onKeyDown={e => e.key === 'Enter' && login()}
-          />
         </div>
         <div class={styles.separator} />
         <div class={styles.submit}>

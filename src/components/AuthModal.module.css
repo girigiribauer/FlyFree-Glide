@@ -64,14 +64,36 @@
   color: var(--color-gray-darker-2);
 }
 
-.toggleButton {
+/* ラベル行ごとトグルの当たり判定にする（三角だけだと押しづらいため） */
+.labelToggle {
+  display: flex;
+  align-items: center;
+  height: 20px;
+  width: 100%;
   background: none;
   border: none;
   padding: 0;
   cursor: pointer;
-  font-size: 8px;
-  color: var(--color-gray-darker-2);
-  line-height: 1;
+  font: inherit;
+  text-align: left;
+}
+
+/* トグルの三角。閉=▼(rotate180) / 開=▲(rotate0) をアニメで反転 */
+.caret {
+  display: flex;
+  color: var(--color-gray);
+  transform: rotate(180deg);
+  transition: transform var(--anim-dur) var(--anim-ease);
+}
+
+.caretOpen {
+  transform: rotate(0deg);
+}
+
+.accountGroup {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
 }
 
 .input {
@@ -91,15 +113,35 @@
   color: var(--color-gray);
 }
 
-.pdsSection {
+/* PDS セクションは grid-template-rows 0fr↔1fr で開閉アニメ（本文の潰しと同じ手法） */
+.pdsCollapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows var(--anim-dur) var(--anim-ease),
+    opacity var(--anim-dur) var(--anim-ease);
+}
+
+.pdsCollapseOpen {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.pdsInner {
+  overflow: hidden;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 5px;
-  width: 100%;
+  padding-top: 20px; /* 開いたときだけ現れる上余白（閉じると 0fr でクリップ） */
 }
 
-.pdsSectionHidden {
-  display: none;
+@media (prefers-reduced-motion: reduce) {
+  .caret,
+  .pdsCollapse {
+    transition: none;
+  }
 }
 
 .separator {

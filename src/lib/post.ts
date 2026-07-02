@@ -49,10 +49,10 @@ function atUriToBskyUrl(uri: string): string {
 
 async function buildImageEmbed(agent: AgentLike, images: OptimizedImage[]) {
   const uploaded = await Promise.all(
-    images.map(async ({ data, mimeType, width, height }) => {
+    images.map(async ({ data, mimeType, width, height, alt }) => {
       const res = await agent.uploadBlob(data, { encoding: mimeType })
       return {
-        alt: '',
+        alt: alt ?? '',
         image: {
           $type: 'blob',
           ref: { $link: res.data.blob.ref.toString() },

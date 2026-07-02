@@ -13,6 +13,18 @@
   gap: 4px;
 }
 
+/* トグルの三角。閉=▼(rotate180) / 開=▲(rotate0) をアニメで反転 */
+.caret {
+  display: flex;
+  color: var(--color-gray);
+  transform: rotate(180deg);
+  transition: transform var(--anim-dur) var(--anim-ease);
+}
+
+.caretOpen {
+  transform: rotate(0deg);
+}
+
 .userIcon {
   width: 36px;
   height: 36px;
@@ -35,7 +47,7 @@
   position: absolute;
   top: 36px;
   left: -3px;
-  width: 150px;
+  width: 200px;
   background: var(--color-gray-lighter-4);
   box-shadow: 2px 2px 4px 0px rgba(41, 46, 52, 0.5);
   border-radius: 4px;

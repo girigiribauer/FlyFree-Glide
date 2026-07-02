@@ -39,6 +39,10 @@
   --space-24: 24px;
   --space-32: 32px;
   --space-40: 40px;
+
+  /* motion */
+  --anim-dur: 0.28s;
+  --anim-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 
 *, *::before, *::after {
