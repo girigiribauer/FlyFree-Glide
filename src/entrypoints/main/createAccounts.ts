@@ -42,7 +42,8 @@ export function createAccounts() {
       const newDids = [...new Set([...dids, callbackSession.did])]
       setStoredDids(newDids)
       setSession(callbackSession)
-      await refreshProfiles(callbackSession, newDids)
+      setCurrentUserInfo({ did: callbackSession.did, handle: callbackSession.did })
+      void refreshProfiles(callbackSession, newDids)
       return callbackSession
     }
     let restored: OAuthSession | null = null
@@ -56,7 +57,8 @@ export function createAccounts() {
     }
     if (restored) {
       setSession(restored)
-      await refreshProfiles(restored, storedDids())
+      setCurrentUserInfo({ did: restored.did, handle: restored.did })
+      void refreshProfiles(restored, storedDids())
     }
     return restored
   }

@@ -12,6 +12,8 @@ import { DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings } from '../
 import type { XDraft } from '../../lib/xpost'
 import { createAccounts } from './createAccounts'
 
+const MIN_LOADING_MS = import.meta.env.MODE === 'test' ? 0 : 500
+
 type ModalState =
   | { kind: 'none' }
   | { kind: 'auth'; closeable: boolean }
@@ -26,6 +28,7 @@ export default function App() {
   const [pendingXDraft, setPendingXDraft] = createSignal<XDraft | null>(null)
 
   onMount(async () => {
+    const startedAt = Date.now()
     const [stored, dids] = await Promise.all([
       browser.storage.session.get('pendingPage'),
       getStoredDids(),
@@ -39,6 +42,8 @@ export default function App() {
       const s = await accounts.initialize(dids)
       if (!s) setModal({ kind: 'auth', closeable: false })
     } finally {
+      const remaining = MIN_LOADING_MS - (Date.now() - startedAt)
+      if (remaining > 0) await new Promise(r => setTimeout(r, remaining))
       setLoading(false)
     }
   })

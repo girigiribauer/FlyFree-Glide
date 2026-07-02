@@ -193,8 +193,7 @@ describe('createAccounts — refreshProfiles', () => {
       const s = mockSession('did:plc:test')
       vi.mocked(checkOAuthCallback).mockResolvedValue(s)
       await accounts.initialize([])
-      await vi.waitFor(() => expect(accounts.currentUserInfo()).not.toBeNull())
-      expect(accounts.currentUserInfo()).toEqual({ did: 'did:plc:test', handle: 'test.bsky.social', avatarUrl: undefined })
+      await vi.waitFor(() => expect(accounts.currentUserInfo()).toEqual({ did: 'did:plc:test', handle: 'test.bsky.social', avatarUrl: undefined }))
     })
   )
 
