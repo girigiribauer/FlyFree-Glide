@@ -2,7 +2,10 @@ import { X_COMPOSE_URL, X_POPUP_HEIGHT, X_POPUP_WIDTH, type XDraft } from './xpo
 
 type XDraftStored = XDraft & { targetTabId: number }
 
+let pendingStore: Promise<void> | null = null
+
 export async function handleGetXDraft(senderTabId: number | undefined, sendResponse: (r: { draft: XDraft | null }) => void): Promise<void> {
+  await pendingStore?.catch(() => {})
   const stored = await browser.storage.session.get('xDraft')
   const entry = stored.xDraft as XDraftStored | undefined
   if (!entry || entry.targetTabId !== senderTabId) {
@@ -32,12 +35,17 @@ async function fetchImages(urls: string[]): Promise<XDraft['images']> {
   return images
 }
 
-export async function handleOpenXCompose(xDraft: XDraft, imageUrls: string[], sendResponse: (r: { ok: boolean }) => void): Promise<void> {
-  const images = imageUrls.length > 0 ? await fetchImages(imageUrls) : xDraft.images
+async function openAndStore(xDraft: XDraft, images: XDraft['images']): Promise<void> {
   const win = await browser.windows.create({ url: X_COMPOSE_URL, type: 'popup', width: X_POPUP_WIDTH, height: X_POPUP_HEIGHT }) ?? {}
   const targetTabId = (win as { tabs?: { id?: number }[] }).tabs?.[0]?.id
-  if (targetTabId !== undefined) {
-    await browser.storage.session.set({ xDraft: { text: xDraft.text, images, targetTabId } })
-  }
+  if (targetTabId === undefined) return
+  await browser.storage.session.set({ xDraft: { text: xDraft.text, images, targetTabId } })
+}
+
+export async function handleOpenXCompose(xDraft: XDraft, imageUrls: string[], sendResponse: (r: { ok: boolean }) => void): Promise<void> {
+  const images = imageUrls.length > 0 ? await fetchImages(imageUrls) : xDraft.images
+  const store = openAndStore(xDraft, images)
+  pendingStore = store
+  await store
   sendResponse({ ok: true })
 }

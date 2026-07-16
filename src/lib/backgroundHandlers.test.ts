@@ -130,3 +130,26 @@ describe('handleOpenXCompose', () => {
     expect(sendResponse).toHaveBeenCalledWith({ ok: true })
   })
 })
+
+describe('handleOpenXCompose と handleGetXDraft の競合', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  test('保存が終わる前に getXDraft が来ても draft を取りこぼさない', async () => {
+    const session: Record<string, unknown> = {}
+    ;(browser.windows.create as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ tabs: [{ id: 42 }] })
+    ;(browser.storage.session.set as ReturnType<typeof vi.fn>).mockImplementationOnce(async (items: Record<string, unknown>) => {
+      await new Promise(r => setTimeout(r, 50))
+      Object.assign(session, items)
+    })
+    ;(browser.storage.session.get as ReturnType<typeof vi.fn>).mockImplementation(async () => ({ ...session }))
+    ;(browser.storage.session.remove as ReturnType<typeof vi.fn>).mockImplementation(async () => { delete session.xDraft })
+
+    const xDraft = { text: 'hello', images: [] }
+    const opening = handleOpenXCompose(xDraft, [], vi.fn())
+    const sendResponse = vi.fn()
+    const getting = handleGetXDraft(42, sendResponse)
+    await Promise.all([opening, getting])
+
+    expect(sendResponse).toHaveBeenCalledWith({ draft: xDraft })
+  })
+})
