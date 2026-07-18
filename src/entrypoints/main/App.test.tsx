@@ -4,12 +4,13 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 import { optimizeImage } from '../../lib/image'
 import { postToBluesky } from '../../lib/post'
-import { checkOAuthCallback, restoreSession } from '../../lib/session'
+import { checkOAuthCallback, restoreSession, restoreSessionByDid } from '../../lib/session'
 import App from './App'
 
 vi.mock('../../lib/session', () => ({
   checkOAuthCallback: vi.fn(),
   restoreSession: vi.fn(),
+  restoreSessionByDid: vi.fn(),
 }))
 vi.mock('../../lib/post', () => ({
   postToBluesky: vi.fn().mockResolvedValue('https://bsky.app/profile/test/post/abc'),
@@ -54,6 +55,39 @@ describe('App — セッションなし', () => {
     render(() => <App />)
     await vi.waitFor(() => expect(screen.queryByAltText('FlyFree Glide')).not.toBeInTheDocument())
     expect(screen.getByText('Bluesky でログイン')).toBeInTheDocument()
+  })
+})
+
+describe('App — オフライン', () => {
+  const offlineMessage = 'ネットワークが繋がっていません。再度時間を置いてアクセスしてください。'
+
+  beforeEach(() => {
+    vi.mocked(checkOAuthCallback).mockResolvedValue(null)
+    vi.mocked(restoreSession).mockResolvedValue(null)
+    vi.mocked(restoreSessionByDid).mockResolvedValue(null)
+    ;(browser.storage.session.get as ReturnType<typeof vi.fn>).mockResolvedValue({})
+    ;(browser.storage.sync.get as ReturnType<typeof vi.fn>).mockResolvedValue({ accounts: ['did:plc:test'] })
+  })
+
+  test('保存済みアカウントがあり復元できずオフラインのときオフライン画面が出る', async () => {
+    vi.stubGlobal('navigator', { language: 'ja', onLine: false })
+    render(() => <App />)
+    await vi.waitFor(() => expect(screen.getByText(offlineMessage)).toBeInTheDocument())
+    expect(screen.queryByText('Bluesky でログイン')).not.toBeInTheDocument()
+  })
+
+  test('オンラインで復元できないときはオフライン画面ではなくログイン画面が出る', async () => {
+    vi.stubGlobal('navigator', { language: 'ja', onLine: true })
+    render(() => <App />)
+    await vi.waitFor(() => expect(screen.getByText('Bluesky でログイン')).toBeInTheDocument())
+    expect(screen.queryByText(offlineMessage)).not.toBeInTheDocument()
+  })
+
+  test('復元処理が例外を投げてもオフラインなら真っ白にならずオフライン画面が出る', async () => {
+    vi.stubGlobal('navigator', { language: 'ja', onLine: false })
+    vi.mocked(checkOAuthCallback).mockRejectedValue(new Error('Failed to fetch'))
+    render(() => <App />)
+    await vi.waitFor(() => expect(screen.getByText(offlineMessage)).toBeInTheDocument())
   })
 })
 

@@ -5,6 +5,7 @@ import AuthModal from '../../components/AuthModal'
 import CompleteScreen from '../../components/CompleteScreen'
 import ComposeScreen from '../../components/ComposeScreen'
 import LoadingScreen from '../../components/LoadingScreen'
+import OfflineScreen from '../../components/OfflineScreen'
 import { getStoredDids } from '../../lib/accounts'
 import { setLang } from '../../lib/i18n'
 import { composeInitialText } from '../../lib/initialText'
@@ -23,24 +24,37 @@ export default function App() {
   const accounts = createAccounts()
   const [modal, setModal] = createSignal<ModalState>({ kind: 'none' })
   const [loading, setLoading] = createSignal(true)
+  const [offline, setOffline] = createSignal(false)
   const [initialText, setInitialText] = createSignal('')
   const [settings, setSettings] = createSignal<Settings>(DEFAULT_SETTINGS)
   const [pendingXDraft, setPendingXDraft] = createSignal<XDraft | null>(null)
 
   onMount(async () => {
     const startedAt = Date.now()
-    const [stored, dids] = await Promise.all([
-      browser.storage.session.get('pendingPage'),
-      getStoredDids(),
-      loadSettings().then(s => { setLang(s.uiLang); setSettings(s) }),
-    ])
-    const page = stored.pendingPage as { url?: string; title?: string } | undefined
-    if (page && !settings().startBlank) setInitialText(composeInitialText(page))
-    if (page) await browser.storage.session.remove('pendingPage')
+    let dids: string[] = []
+    // オフライン時はセッション復元が失敗して null になるが、それを未ログインと区別する。
+    // navigator.onLine === false（＝確実にオフライン）のときだけオフライン画面にし、
+    // それ以外の復元失敗（失効など）は従来どおりログイン画面へ倒す。
+    function fallback() {
+      if (dids.length > 0 && navigator.onLine === false) setOffline(true)
+      else setModal({ kind: 'auth', closeable: false })
+    }
 
     try {
+      const [stored, storedDids] = await Promise.all([
+        browser.storage.session.get('pendingPage'),
+        getStoredDids(),
+        loadSettings().then(s => { setLang(s.uiLang); setSettings(s) }),
+      ])
+      dids = storedDids
+      const page = stored.pendingPage as { url?: string; title?: string } | undefined
+      if (page && !settings().startBlank) setInitialText(composeInitialText(page))
+      if (page) await browser.storage.session.remove('pendingPage')
+
       const s = await accounts.initialize(dids)
-      if (!s) setModal({ kind: 'auth', closeable: false })
+      if (!s) fallback()
+    } catch {
+      fallback()
     } finally {
       const remaining = MIN_LOADING_MS - (Date.now() - startedAt)
       if (remaining > 0) await new Promise(r => setTimeout(r, remaining))
@@ -84,41 +98,46 @@ export default function App() {
 
   return (
     <Show when={!loading()} fallback={<LoadingScreen />}>
-      <Show when={completeScreen()}>
-        {m => (
-          <CompleteScreen
-            url={m().url}
-            countdown={m().countdown}
-            xEnabled={!settings().xHidden}
-            onOpenX={handleOpenX}
-            onClose={() => window.close()}
-          />
-        )}
+      <Show when={offline()}>
+        <OfflineScreen />
       </Show>
-      <Show when={!completeScreen()}>
-        <Show when={accounts.session() && accounts.currentUserInfo() && !authModal()}>
-          <ComposeScreen
-            session={accounts.session()!}
-            currentUser={accounts.currentUserInfo()!}
-            initialText={initialText()}
-            accounts={accounts.otherAccountInfos()}
-            settings={settings()}
-            onSettingsChange={patch => { setSettings(s => ({ ...s, ...patch })); void saveSettings(patch) }}
-            onOpenSettings={handleOpenSettings}
-            onPost={handlePost}
-            onSwitchAccount={accounts.switchTo}
-            onAddAccount={() => setModal({ kind: 'auth', closeable: true })}
-            onLogout={handleLogout}
-          />
-        </Show>
-        <Show when={authModal()}>
+      <Show when={!offline()}>
+        <Show when={completeScreen()}>
           {m => (
-            <AuthModal
-              closeable={m().closeable}
-              onSuccess={handleAuthSuccess}
-              onClose={() => setModal({ kind: 'none' })}
+            <CompleteScreen
+              url={m().url}
+              countdown={m().countdown}
+              xEnabled={!settings().xHidden}
+              onOpenX={handleOpenX}
+              onClose={() => window.close()}
             />
           )}
+        </Show>
+        <Show when={!completeScreen()}>
+          <Show when={accounts.session() && accounts.currentUserInfo() && !authModal()}>
+            <ComposeScreen
+              session={accounts.session()!}
+              currentUser={accounts.currentUserInfo()!}
+              initialText={initialText()}
+              accounts={accounts.otherAccountInfos()}
+              settings={settings()}
+              onSettingsChange={patch => { setSettings(s => ({ ...s, ...patch })); void saveSettings(patch) }}
+              onOpenSettings={handleOpenSettings}
+              onPost={handlePost}
+              onSwitchAccount={accounts.switchTo}
+              onAddAccount={() => setModal({ kind: 'auth', closeable: true })}
+              onLogout={handleLogout}
+            />
+          </Show>
+          <Show when={authModal()}>
+            {m => (
+              <AuthModal
+                closeable={m().closeable}
+                onSuccess={handleAuthSuccess}
+                onClose={() => setModal({ kind: 'none' })}
+              />
+            )}
+          </Show>
         </Show>
       </Show>
     </Show>

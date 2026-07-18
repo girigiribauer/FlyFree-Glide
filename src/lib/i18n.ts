@@ -11,6 +11,8 @@ const messages = {
     authorizing: '認証中...',
     bskyLogin: 'Bluesky でログイン',
     bskyAuthInProgress: 'Bluesky の認証画面で操作してください',
+    // OfflineScreen
+    offlineMessage: 'ネットワークが繋がっていません。再度時間を置いてアクセスしてください。',
     // CompleteScreen
     posted: '投稿しました！',
     openPostScreen: '投稿画面を開く',
@@ -103,6 +105,8 @@ const messages = {
     authorizing: 'Authorizing...',
     bskyLogin: 'Log in with Bluesky',
     bskyAuthInProgress: 'Please complete authorization on Bluesky',
+    // OfflineScreen
+    offlineMessage: 'You appear to be offline. Please try again later.',
     // CompleteScreen
     posted: 'Posted!',
     openPostScreen: 'Post on X',
