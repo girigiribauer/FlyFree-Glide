@@ -98,6 +98,17 @@ describe('restoreSessionByDid', () => {
     expect(await restoreSessionByDid('did:plc:test')).toBe(mockSession)
   })
 
+  test('restore は refresh=false（stale許容）で呼ばれ、失効チェーンを起動時に走らせない', async () => {
+    const restore = vi.fn().mockResolvedValue(mockSession)
+    vi.mocked(getOAuthClient).mockReturnValue({
+      restore,
+      initCallback: vi.fn(),
+      initRestore: vi.fn(),
+    } as unknown as ReturnType<typeof getOAuthClient>)
+    await restoreSessionByDid('did:plc:test')
+    expect(restore).toHaveBeenCalledWith('did:plc:test', false)
+  })
+
   test('restore が失敗しても null を返す', async () => {
     vi.mocked(getOAuthClient).mockReturnValue({
       restore: vi.fn().mockRejectedValue(new Error('session expired')),

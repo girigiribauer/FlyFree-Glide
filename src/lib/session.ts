@@ -23,7 +23,8 @@ export async function checkOAuthCallback(): Promise<OAuthSession | null> {
 
 export async function restoreSession(): Promise<OAuthSession | null> {
   try {
-    const result = await getOAuthClient().initRestore()
+    // restoreSessionByDid と同じく stale 許容。既定の 'auto' だと失効チェーンが起動時に走る。
+    const result = await getOAuthClient().initRestore(false)
     return result?.session ?? null
   } catch {
     return null
@@ -32,7 +33,9 @@ export async function restoreSession(): Promise<OAuthSession | null> {
 
 export async function restoreSessionByDid(did: string): Promise<OAuthSession | null> {
   try {
-    return await getOAuthClient().restore(did)
+    // refresh=false で保存済みトークンを即返す。失効チェーン（DID/メタデータ再解決＋トークン更新の
+    // 直列7リクエスト, ~2.7s）をクリティカルパスから外し、更新は初回 API 呼び出し時に自動で走らせる。
+    return await getOAuthClient().restore(did, false)
   } catch {
     return null
   }
