@@ -25,10 +25,19 @@ async function decodeResponse(res: Response): Promise<string> {
   return new TextDecoder(sniffCharset(sniff)).decode(bytes)
 }
 
-export async function fetchLinkCard(url: string): Promise<LinkCard | null> {
+const CARDYB_EXTRACT_ENDPOINT = 'https://cardyb.bsky.app/v1/extract'
+
+function isHtmlResponse(contentType: string | null): boolean {
+  if (!contentType) return true
+  const mime = contentType.split(';')[0].trim().toLowerCase()
+  return mime === 'text/html' || mime === 'application/xhtml+xml'
+}
+
+async function fetchDirect(url: string): Promise<LinkCard | null> {
   try {
     const res = await fetch(url, { redirect: 'follow' })
     if (!res.ok) return null
+    if (!isHtmlResponse(res.headers.get('content-type'))) return null
     const html = await decodeResponse(res)
     const doc = new DOMParser().parseFromString(html, 'text/html')
     const finalUrl = res.url || url
@@ -53,4 +62,36 @@ export async function fetchLinkCard(url: string): Promise<LinkCard | null> {
   } catch {
     return null
   }
+}
+
+interface CardybResult {
+  error?: string
+  url?: string
+  title?: string
+  description?: string
+  image?: string
+}
+
+async function fetchViaCardyb(url: string): Promise<LinkCard | null> {
+  try {
+    const res = await fetch(`${CARDYB_EXTRACT_ENDPOINT}?url=${encodeURIComponent(url)}`)
+    if (!res.ok) return null
+    const result = await res.json() as CardybResult
+    if (result.error) return null
+    const title = result.title ?? ''
+    const description = result.description ?? ''
+    const thumbUrl = result.image || null
+    if (!title && !description && !thumbUrl) return null
+    return { url: result.url || url, title, description, thumbUrl }
+  } catch {
+    return null
+  }
+}
+
+export async function fetchLinkCard(url: string): Promise<LinkCard | null> {
+  const direct = await fetchDirect(url)
+  if (direct?.thumbUrl) return direct
+  const fallback = await fetchViaCardyb(url)
+  if (fallback?.thumbUrl) return fallback
+  return direct ?? fallback
 }
