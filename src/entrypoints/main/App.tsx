@@ -1,5 +1,5 @@
 import type { OAuthSession } from '@atproto/oauth-client-browser'
-import { createSignal, onMount, Show } from 'solid-js'
+import { createSignal, onCleanup, onMount, Show } from 'solid-js'
 
 import AuthModal from '../../components/AuthModal'
 import CompleteScreen from '../../components/CompleteScreen'
@@ -26,6 +26,8 @@ export default function App() {
   const [loading, setLoading] = createSignal(true)
   const [offline, setOffline] = createSignal(false)
   const [initialText, setInitialText] = createSignal('')
+  // ツールバーからの新規シェア（pendingPage あり）か、リロード等の再マウントか。下書き復元の判定に使う。
+  const [isNewShare, setIsNewShare] = createSignal(false)
   const [settings, setSettings] = createSignal<Settings>(DEFAULT_SETTINGS)
   const [pendingXDraft, setPendingXDraft] = createSignal<XDraft | null>(null)
 
@@ -48,6 +50,7 @@ export default function App() {
       ])
       dids = storedDids
       const page = stored.pendingPage as { url?: string; title?: string } | undefined
+      setIsNewShare(!!page)
       if (page && !settings().startBlank) setInitialText(composeInitialText(page))
       if (page) await browser.storage.session.remove('pendingPage')
 
@@ -60,6 +63,16 @@ export default function App() {
       if (remaining > 0) await new Promise(r => setTimeout(r, remaining))
       setLoading(false)
     }
+  })
+
+  // オプション画面での設定変更（別ページからの storage.sync 書き込み）を、開いている此処へ追従させる。
+  onMount(() => {
+    const onChanged = (changes: Record<string, unknown>, area: string) => {
+      if (area !== 'sync' || !changes.settings) return
+      void loadSettings().then(s => { setLang(s.uiLang); setSettings(s) })
+    }
+    browser.storage.onChanged.addListener(onChanged)
+    onCleanup(() => browser.storage.onChanged.removeListener(onChanged))
   })
 
   async function handleAuthSuccess(s: OAuthSession) {
@@ -119,6 +132,7 @@ export default function App() {
               session={accounts.session()!}
               currentUser={accounts.currentUserInfo()!}
               initialText={initialText()}
+              isNewShare={isNewShare()}
               accounts={accounts.otherAccountInfos()}
               settings={settings()}
               onSettingsChange={patch => { setSettings(s => ({ ...s, ...patch })); void saveSettings(patch) }}

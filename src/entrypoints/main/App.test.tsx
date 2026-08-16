@@ -91,6 +91,30 @@ describe('App — オフライン', () => {
   })
 })
 
+describe('App — 設定同期', () => {
+  beforeEach(() => {
+    vi.mocked(checkOAuthCallback).mockResolvedValue(null)
+    vi.mocked(restoreSession).mockResolvedValue(mockSession)
+    ;(browser.storage.session.get as ReturnType<typeof vi.fn>).mockResolvedValue({})
+    ;(browser.storage.sync.get as ReturnType<typeof vi.fn>).mockResolvedValue({})
+  })
+
+  test('storage.sync の settings 変更（xHidden）が開いている画面に追従する', async () => {
+    const { container } = render(() => <App />)
+    await vi.waitFor(() => expect(screen.getByText('Bluesky に投稿')).toBeInTheDocument())
+    const counters = () => container.querySelectorAll('span[class*="counter"]')
+    expect(counters().length).toBe(2) // Bluesky + X の2つ
+
+    // 別ページ（オプション画面）が xHidden を true にした状況を再現
+    ;(browser.storage.sync.get as ReturnType<typeof vi.fn>).mockResolvedValue({ settings: { xHidden: true } })
+    const addListener = browser.storage.onChanged.addListener as ReturnType<typeof vi.fn>
+    const listener = addListener.mock.calls.at(-1)![0] as (c: Record<string, unknown>, a: string) => void
+    listener({ settings: { newValue: { xHidden: true } } }, 'sync')
+
+    await vi.waitFor(() => expect(counters().length).toBe(1)) // X カウンターが消える
+  })
+})
+
 describe('App — アカウント追加', () => {
   beforeEach(() => {
     vi.mocked(checkOAuthCallback).mockResolvedValue(null)

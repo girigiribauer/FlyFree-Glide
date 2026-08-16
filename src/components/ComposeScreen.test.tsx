@@ -49,6 +49,7 @@ function makeSettings(overrides: Partial<Settings> = {}): Settings {
 function renderScreen(initialText = '', onPost = vi.fn()) {
   return render(() => (
     <ComposeScreen
+      isNewShare={true}
       session={mockSession}
       currentUser={mockCurrentUser}
       initialText={initialText}
@@ -63,6 +64,87 @@ function renderScreen(initialText = '', onPost = vi.fn()) {
     />
   ))
 }
+
+function renderWithNewShare(isNewShare: boolean, initialText = '') {
+  return render(() => (
+    <ComposeScreen
+      isNewShare={isNewShare}
+      session={mockSession}
+      currentUser={mockCurrentUser}
+      initialText={initialText}
+      accounts={[]}
+      settings={makeSettings()}
+      onSettingsChange={vi.fn()}
+      onOpenSettings={vi.fn()}
+      onPost={vi.fn()}
+      onSwitchAccount={vi.fn()}
+      onAddAccount={vi.fn()}
+      onLogout={vi.fn()}
+    />
+  ))
+}
+
+describe('ComposeScreen — 下書きの永続化', () => {
+  beforeEach(() => {
+    ;(browser.storage.local.get as ReturnType<typeof vi.fn>).mockResolvedValue({
+      draft: { text: '復元された下書き', langId: '', reactionId: '', labelId: '', images: [] },
+    })
+    ;(browser.storage.local.remove as ReturnType<typeof vi.fn>).mockResolvedValue(undefined)
+  })
+
+  test('isNewShare=false のとき保存済み下書きを復元する', async () => {
+    renderWithNewShare(false, '')
+    await vi.waitFor(() => expect(screen.getByDisplayValue('復元された下書き')).toBeInTheDocument())
+  })
+
+  test('isNewShare=true のとき下書きは復元せず破棄し、autofill を出す', async () => {
+    renderWithNewShare(true, 'Aのタイトル https://a.example')
+    await vi.waitFor(() =>
+      expect(browser.storage.local.remove as ReturnType<typeof vi.fn>).toHaveBeenCalledWith('draft'),
+    )
+    expect(screen.getByDisplayValue('Aのタイトル https://a.example')).toBeInTheDocument()
+    expect(screen.queryByDisplayValue('復元された下書き')).not.toBeInTheDocument()
+  })
+})
+
+describe('ComposeScreen — 下書きの自動保存と復元（通し）', () => {
+  let store: Record<string, unknown>
+  beforeEach(() => {
+    store = {}
+    ;(browser.storage.local.get as ReturnType<typeof vi.fn>).mockImplementation(
+      async (k: string) => (k in store ? { [k]: store[k] } : {}),
+    )
+    ;(browser.storage.local.set as ReturnType<typeof vi.fn>).mockImplementation(
+      async (o: Record<string, unknown>) => { Object.assign(store, o) },
+    )
+    ;(browser.storage.local.remove as ReturnType<typeof vi.fn>).mockImplementation(
+      async (k: string) => { delete store[k] },
+    )
+  })
+
+  test('入力が自動保存され、再マウント（リロード相当）で復元される', async () => {
+    const { unmount } = renderWithNewShare(true, '')
+    const ta = screen.getByPlaceholderText('今なにしてる？') as HTMLTextAreaElement
+    await userEvent.type(ta, 'hello draft')
+    await vi.waitFor(
+      () => expect((store.draft as { text?: string } | undefined)?.text).toBe('hello draft'),
+      { timeout: 2000 },
+    )
+
+    unmount()
+    renderWithNewShare(false, '')
+    await vi.waitFor(() => expect(screen.getByDisplayValue('hello draft')).toBeInTheDocument())
+  })
+
+  test('入力せず開いた時点の内容(autofill)も自動保存される', async () => {
+    // defer:true だとマウント時の内容が保存されず、編集せずリロードすると消えるという回帰を防ぐ
+    renderWithNewShare(true, 'Yahoo https://a.example')
+    await vi.waitFor(
+      () => expect((store.draft as { text?: string } | undefined)?.text).toBe('Yahoo https://a.example'),
+      { timeout: 2000 },
+    )
+  })
+})
 
 describe('ComposeScreen — 投稿ボタンの活性制御', () => {
   test('テキストなし・画像なしは無効', () => {
@@ -183,6 +265,7 @@ describe('ComposeScreen — 投稿', () => {
     const onPost = vi.fn()
     render(() => (
       <ComposeScreen
+      isNewShare={true}
         session={mockSession}
         currentUser={mockCurrentUser}
         initialText="hello"
@@ -212,6 +295,7 @@ describe('ComposeScreen — 投稿', () => {
     const longText = 'a'.repeat(60)
     render(() => (
       <ComposeScreen
+      isNewShare={true}
         session={mockSession}
         currentUser={mockCurrentUser}
         initialText={longText}
@@ -264,6 +348,7 @@ describe('ComposeScreen — ログアウト', () => {
     const onLogout = vi.fn()
     render(() => (
       <ComposeScreen
+      isNewShare={true}
         session={mockSession}
         currentUser={mockCurrentUser}
         initialText=""
@@ -356,6 +441,7 @@ describe('ComposeScreen — ラベルオプション', () => {
     const labelOpt = { ...makeDefaultLabelOption(), id: 'l1', labels: ['sexual'] as ['sexual'] }
     render(() => (
       <ComposeScreen
+      isNewShare={true}
         session={mockSession}
         currentUser={mockCurrentUser}
         initialText="hello"
@@ -380,6 +466,7 @@ describe('ComposeScreen — ラベルオプション', () => {
     const labelOpt = { ...makeDefaultLabelOption(), id: 'l1', labels: ['sexual'] as ['sexual'] }
     render(() => (
       <ComposeScreen
+      isNewShare={true}
         session={mockSession}
         currentUser={mockCurrentUser}
         initialText="hello"
@@ -406,6 +493,7 @@ describe('ComposeScreen — X カウンター', () => {
   test('xHidden が false のとき X カウンターが表示される', () => {
     render(() => (
       <ComposeScreen
+      isNewShare={true}
         session={mockSession}
         currentUser={mockCurrentUser}
         initialText="hello"
@@ -459,6 +547,7 @@ describe('ComposeScreen — チップ選択', () => {
   test('langOptions が複数のとき言語チップをクリックするとポップアップが開く', () => {
     render(() => (
       <ComposeScreen
+      isNewShare={true}
         session={mockSession}
         currentUser={mockCurrentUser}
         initialText=""
@@ -480,6 +569,7 @@ describe('ComposeScreen — チップ選択', () => {
   test('labelOptions が複数でも画像なしではラベルチップは非表示', () => {
     render(() => (
       <ComposeScreen
+      isNewShare={true}
         session={mockSession}
         currentUser={mockCurrentUser}
         initialText=""
@@ -499,6 +589,7 @@ describe('ComposeScreen — チップ選択', () => {
   test('画像追加後にラベルチップが表示される', () => {
     render(() => (
       <ComposeScreen
+      isNewShare={true}
         session={mockSession}
         currentUser={mockCurrentUser}
         initialText=""
@@ -553,6 +644,7 @@ describe('ComposeScreen — X チップ', () => {
   test('xHidden=false かつ xCliffhanger=false のときチップを非表示', () => {
     render(() => (
       <ComposeScreen
+      isNewShare={true}
         session={mockSession}
         currentUser={mockCurrentUser}
         initialText=""
@@ -573,6 +665,7 @@ describe('ComposeScreen — X チップ', () => {
   test('xHidden=false かつ xCliffhanger=true のとき「チラ見せモードON」を表示', () => {
     render(() => (
       <ComposeScreen
+      isNewShare={true}
         session={mockSession}
         currentUser={mockCurrentUser}
         initialText=""
@@ -593,6 +686,7 @@ describe('ComposeScreen — X チップ', () => {
     const onSettingsChange = vi.fn()
     render(() => (
       <ComposeScreen
+      isNewShare={true}
         session={mockSession}
         currentUser={mockCurrentUser}
         initialText=""

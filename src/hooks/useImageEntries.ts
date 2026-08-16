@@ -38,5 +38,13 @@ export function useImageEntries() {
     setImageEntries([])
   }
 
-  return { imageEntries, addFiles, removeImage, setAlt, clearEntries }
+  // 永続化した下書きからの復元用。既存を破棄し、alt 付きで丸ごと差し替える。
+  function hydrate(entries: { file: File; alt: string }[]) {
+    setImageEntries(prev => {
+      prev.forEach(e => URL.revokeObjectURL(e.previewUrl))
+      return entries.map(e => ({ file: e.file, previewUrl: URL.createObjectURL(e.file), alt: e.alt }))
+    })
+  }
+
+  return { imageEntries, addFiles, removeImage, setAlt, clearEntries, hydrate }
 }

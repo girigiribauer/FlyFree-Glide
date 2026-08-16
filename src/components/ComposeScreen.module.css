@@ -698,6 +698,12 @@
   color: var(--color-gray-darker-1);
 }
 
+.imagesBudgetNotice {
+  margin: var(--space-4) 0 0;
+  font-size: 12px;
+  color: var(--color-warning);
+}
+
 .footerErrorIcon {
   width: 16px;
   height: 16px;

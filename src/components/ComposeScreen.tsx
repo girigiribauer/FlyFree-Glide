@@ -11,6 +11,7 @@ import { useMentionSearch } from '../hooks/useMentionSearch'
 import type { AccountInfo } from '../lib/accounts'
 import { canPost, MAX_GRAPHEMES, usedGraphemes } from '../lib/composer'
 import { MAX_IMAGE_SIZE } from '../lib/constants'
+import { clearDraft, draftToFiles, imagesFitBudget, isDraftEmpty, loadDraft, saveDraft } from '../lib/draft'
 import { getLang, t } from '../lib/i18n'
 import { optimizeImage } from '../lib/image'
 import { computeInsert, parseMention } from '../lib/mention'
@@ -33,6 +34,8 @@ interface Props {
   session: OAuthSession
   currentUser: AccountInfo
   initialText: string
+  // true=ツールバーからの新規シェア（下書きは破棄し autofill 優先）、false=リロード等（下書きを復元）
+  isNewShare: boolean
   accounts: AccountInfo[]
   settings: Settings
   onSettingsChange: (patch: Partial<Settings>) => void
@@ -49,6 +52,8 @@ export default function ComposeScreen(props: Props) {
   const [text, setText] = createSignal(props.initialText)
   const [posting, setPosting] = createSignal(false)
   const [error, setError] = createSignal('')
+  // 画像が保存予算を超えていて、下書き永続化の対象外になっている（＝再読み込みで消えうる）
+  const [imagesOverBudget, setImagesOverBudget] = createSignal(false)
   const [openPopup, setOpenPopup] = createSignal<OpenPopup>(null)
   const [selectedLangId, setSelectedLangId] = createSignal(props.settings.langOptions[0]?.id ?? '')
   const [selectedReactionId, setSelectedReactionId] = createSignal(props.settings.reactionOptions[0]?.id ?? '')
@@ -124,6 +129,46 @@ export default function ComposeScreen(props: Props) {
     document.addEventListener('keydown', handleKeyDown)
     onCleanup(() => document.removeEventListener('keydown', handleKeyDown))
   })
+
+  // 下書きの復元／破棄。新規シェアは autofill 優先で古い下書きを捨て、それ以外（リロード・
+  // 再マウント）は保存済み下書きを復元する。判定は App が pendingPage の有無から渡す。
+  onMount(async () => {
+    if (props.isNewShare) {
+      void clearDraft()
+      return
+    }
+    const d = await loadDraft()
+    if (!d) return
+    batch(() => {
+      setText(d.text)
+      if (d.langId) setSelectedLangId(d.langId)
+      if (d.reactionId) setSelectedReactionId(d.reactionId)
+      if (d.labelId) setSelectedLabelId(d.labelId)
+    })
+    if (d.images.length > 0) images.hydrate(draftToFiles(d))
+    linkCard.scheduleDetection(d.text)
+  })
+
+  // 本文・画像・チップの変更を storage.local へ自動保存（デバウンス）。投稿成功まで保持し、
+  // 空になったら消す。予算超過の画像は保存対象外にして UI で注意喚起する。
+  let saveTimer: ReturnType<typeof setTimeout> | undefined
+  createEffect(on(
+    [text, () => images.imageEntries(), selectedLangId, selectedReactionId, selectedLabelId],
+    () => {
+      if (posting()) return
+      const input = {
+        text: text(),
+        langId: selectedLangId(),
+        reactionId: selectedReactionId(),
+        labelId: selectedLabelId(),
+        images: images.imageEntries().map(e => ({ file: e.file, alt: e.alt })),
+      }
+      setImagesOverBudget(input.images.length > 0 && !imagesFitBudget(input.images))
+      clearTimeout(saveTimer)
+      saveTimer = setTimeout(() => void (isDraftEmpty(input) ? clearDraft() : saveDraft(input)), 400)
+    },
+  ))
+  onCleanup(() => clearTimeout(saveTimer))
 
   function togglePopup(name: OpenPopup) {
     setOpenPopup(prev => prev === name ? null : name)
@@ -356,6 +401,10 @@ export default function ComposeScreen(props: Props) {
           alt: entries[i].alt,
         })),
       }
+      // 投稿成功で下書きを確定的にクリア。保留中の自動保存は先に止め、window が閉じる前に
+      // storage からも消えるよう remove を待ってから onPost へ進む。
+      clearTimeout(saveTimer)
+      await clearDraft()
       batch(() => {
         setText('')
         images.clearEntries()
@@ -483,6 +532,9 @@ export default function ComposeScreen(props: Props) {
               )}
             </For>
           </div>
+        </Show>
+        <Show when={imagesOverBudget()}>
+          <p class={styles.imagesBudgetNotice}>{t('draftImagesTooLarge')}</p>
         </Show>
 
         <Show when={showLinkCard()}>
