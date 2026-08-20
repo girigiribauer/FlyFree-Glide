@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
-import { canPost, countGraphemes, isOverLimit, MAX_GRAPHEMES, remainingGraphemes } from './composer'
+import { canPost, countGraphemes, isOverLimit, MAX_GRAPHEMES } from './composer'
 
 describe('countGraphemes', () => {
   test('空文字は0', () => {
@@ -57,20 +57,6 @@ describe('isOverLimit', () => {
 
   test('絵文字301個は制限超過', () => {
     expect(isOverLimit('👍'.repeat(MAX_GRAPHEMES + 1))).toBe(true)
-  })
-})
-
-describe('remainingGraphemes', () => {
-  test('空文字は300残り', () => {
-    expect(remainingGraphemes('')).toBe(300)
-  })
-
-  test('10文字なら290残り', () => {
-    expect(remainingGraphemes('a'.repeat(10))).toBe(290)
-  })
-
-  test('制限超過はマイナスになる', () => {
-    expect(remainingGraphemes('a'.repeat(MAX_GRAPHEMES + 5))).toBe(-5)
   })
 })
 

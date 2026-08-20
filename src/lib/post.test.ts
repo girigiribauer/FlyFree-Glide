@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 import type { OptimizedImage } from './image'
+import { fetchLinkCard } from './ogp'
 import { postToBluesky } from './post'
 
 vi.mock('./ogp', () => ({
@@ -10,8 +11,6 @@ vi.mock('./ogp', () => ({
   }),
   fetchLinkCard: vi.fn().mockResolvedValue(null),
 }))
-
-import { fetchLinkCard } from './ogp'
 
 const TEST_URI = 'at://did:plc:test/app.bsky.feed.post/testkey'
 const TEST_URL = 'https://bsky.app/profile/did:plc:test/post/testkey'

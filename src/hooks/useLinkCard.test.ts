@@ -1,12 +1,12 @@
 import { createRoot } from 'solid-js'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
+import { useLinkCard } from './useLinkCard'
+
 vi.mock('../lib/ogp', () => ({
   extractFirstUrl: vi.fn(),
   fetchLinkCard: vi.fn(),
 }))
-
-import { useLinkCard } from './useLinkCard'
 
 describe('useLinkCard — dismiss ロジック', () => {
   beforeEach(() => {

@@ -3,12 +3,12 @@ import type { OAuthSession } from '@atproto/oauth-client-browser'
 import { createRoot } from 'solid-js'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
+import { useMentionSearch } from './useMentionSearch'
+
 vi.mock('@atproto/api', async importOriginal => {
   const actual = await importOriginal<typeof import('@atproto/api')>()
   return { ...actual, Agent: vi.fn() }
 })
-
-import { useMentionSearch } from './useMentionSearch'
 
 const mockSession = { did: 'did:plc:test' } as unknown as OAuthSession
 

@@ -2,6 +2,8 @@ import type { OAuthSession } from '@atproto/oauth-client-browser'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 import { OAuthCancelledError, startOAuthFlow } from './auth'
+import { getOAuthClient } from './client'
+import { checkOAuthCallback } from './session'
 
 vi.mock('./client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./client')>()
@@ -15,9 +17,6 @@ vi.mock('./client', async (importOriginal) => {
 vi.mock('./session', () => ({
   checkOAuthCallback: vi.fn().mockResolvedValue(null),
 }))
-
-import { getOAuthClient } from './client'
-import { checkOAuthCallback } from './session'
 
 const mockSession = { did: 'did:plc:test' } as unknown as OAuthSession
 

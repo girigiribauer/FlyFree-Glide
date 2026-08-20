@@ -2,6 +2,7 @@ import type { OAuthSession } from '@atproto/oauth-client-browser'
 import { fireEvent, render, screen } from '@solidjs/testing-library'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
+import { OAuthCancelledError, startOAuthFlow } from '../lib/auth'
 import AuthModal from './AuthModal'
 
 const mockSession = { did: 'did:plc:test' } as unknown as OAuthSession
@@ -15,8 +16,6 @@ vi.mock('../lib/auth', () => {
     startOAuthFlow: vi.fn(),
   }
 })
-
-import { OAuthCancelledError, startOAuthFlow } from '../lib/auth'
 
 const HANDLE_INPUT_PLACEHOLDER = 'example.bsky.social'
 const PDS_INPUT_PLACEHOLDER = 'bsky.social'

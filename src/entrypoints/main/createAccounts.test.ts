@@ -3,6 +3,9 @@ import type { OAuthSession } from '@atproto/oauth-client-browser'
 import { createRoot } from 'solid-js'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
+import { addStoredDid, clearCurrentDid, getCurrentDid, removeStoredDid, setCurrentDid } from '../../lib/accounts'
+import { getOAuthClient, onSessionDeleted } from '../../lib/client'
+import { checkOAuthCallback, restoreSession, restoreSessionByDid } from '../../lib/session'
 import { createAccounts } from './createAccounts'
 
 vi.mock('@atproto/api', () => ({ Agent: vi.fn() }))
@@ -26,10 +29,6 @@ vi.mock('../../lib/session', () => ({
   restoreSession: vi.fn().mockResolvedValue(null),
   restoreSessionByDid: vi.fn().mockResolvedValue(null),
 }))
-
-import { addStoredDid, clearCurrentDid, getCurrentDid, removeStoredDid, setCurrentDid } from '../../lib/accounts'
-import { getOAuthClient, onSessionDeleted } from '../../lib/client'
-import { checkOAuthCallback, restoreSession, restoreSessionByDid } from '../../lib/session'
 
 const mockSession = (did: string) => ({ did }) as unknown as OAuthSession
 

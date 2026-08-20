@@ -1,6 +1,8 @@
 import type { OAuthSession } from '@atproto/oauth-client-browser'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
+import { getOAuthClient } from './client'
+import { extractCallbackParams } from './oauth'
 import { checkOAuthCallback, restoreSession, restoreSessionByDid } from './session'
 
 vi.mock('./client', () => ({
@@ -14,9 +16,6 @@ vi.mock('./client', () => ({
 vi.mock('./oauth', () => ({
   extractCallbackParams: vi.fn().mockReturnValue(null),
 }))
-
-import { getOAuthClient } from './client'
-import { extractCallbackParams } from './oauth'
 
 const mockSession = { did: 'did:plc:test' } as unknown as OAuthSession
 const CALLBACK_URL = 'https://example.com/oauth/callback'

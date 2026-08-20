@@ -11,10 +11,6 @@ export function usedGraphemes(text: string): number {
   return countGraphemes(text)
 }
 
-export function remainingGraphemes(text: string): number {
-  return MAX_GRAPHEMES - countGraphemes(text)
-}
-
 export function isOverLimit(text: string): boolean {
   return countGraphemes(text) > MAX_GRAPHEMES
 }

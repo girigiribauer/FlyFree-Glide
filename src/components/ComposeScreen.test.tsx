@@ -4,16 +4,15 @@ import { createEvent, fireEvent, render, screen } from '@solidjs/testing-library
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
-vi.mock('@atproto/api', async importOriginal => {
-  const actual = await importOriginal<typeof import('@atproto/api')>()
-  return { ...actual, Agent: vi.fn() }
-})
-
 import type { AccountInfo } from '../lib/accounts'
 import { MAX_GRAPHEMES } from '../lib/composer'
 import { DEFAULT_SETTINGS, makeDefaultLabelOption, makeDefaultLangOption, makeDefaultReactionOption, type Settings } from '../lib/settings'
 import ComposeScreen from './ComposeScreen'
 
+vi.mock('@atproto/api', async importOriginal => {
+  const actual = await importOriginal<typeof import('@atproto/api')>()
+  return { ...actual, Agent: vi.fn() }
+})
 vi.mock('../lib/post', () => ({
   postToBluesky: vi.fn().mockResolvedValue('https://bsky.app/profile/test/post/abc'),
 }))
