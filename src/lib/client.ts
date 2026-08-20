@@ -22,12 +22,24 @@ const CLIENT_METADATA = {
 let _client: BrowserOAuthClient | undefined
 let _handleResolver: string | undefined
 
+type SessionDeletedListener = (did: string) => void | Promise<void>
+
+const sessionDeletedListeners = new Set<SessionDeletedListener>()
+
+// トークン更新の失敗・失効・取り消しでライブラリが保存済みセッションを破棄したときだけ呼ばれる。
+// ネットワークの一時失敗では呼ばれないので、オフラインを失効と誤認しない。
+export function onSessionDeleted(listener: SessionDeletedListener): () => void {
+  sessionDeletedListeners.add(listener)
+  return () => { sessionDeletedListeners.delete(listener) }
+}
+
 export function getOAuthClient(handleResolver = DEFAULT_PDS_URL): BrowserOAuthClient {
   if (!_client || _handleResolver !== handleResolver) {
     _handleResolver = handleResolver
     _client = new BrowserOAuthClient({
       clientMetadata: CLIENT_METADATA,
       handleResolver,
+      onDelete: did => sessionDeletedListeners.forEach(listener => listener(did)),
     })
   }
   return _client

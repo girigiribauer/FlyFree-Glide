@@ -136,6 +136,49 @@ describe('ComposeScreen — 下書きの自動保存と復元（通し）', () =
     await vi.waitFor(() => expect(screen.getByDisplayValue('hello draft')).toBeInTheDocument())
   })
 
+  test('デバウンス完了前にアンマウントされても直前の入力が保存される', async () => {
+    const { unmount } = renderWithNewShare(true, '')
+    const ta = screen.getByPlaceholderText('今なにしてる？') as HTMLTextAreaElement
+    await userEvent.type(ta, 'saved')
+    await vi.waitFor(
+      () => expect((store.draft as { text?: string } | undefined)?.text).toBe('saved'),
+      { timeout: 2000 },
+    )
+
+    await userEvent.type(ta, ' more')
+    unmount()
+    await vi.waitFor(() =>
+      expect((store.draft as { text?: string } | undefined)?.text).toBe('saved more'),
+    )
+  })
+
+  test('投稿成功後にアンマウントされても下書きは復活しない', async () => {
+    const onPost = vi.fn()
+    const { unmount } = render(() => (
+      <ComposeScreen
+        isNewShare={true}
+        session={mockSession}
+        currentUser={mockCurrentUser}
+        initialText="投稿する本文"
+        accounts={[]}
+        settings={makeSettings()}
+        onSettingsChange={vi.fn()}
+        onOpenSettings={vi.fn()}
+        onPost={onPost}
+        onSwitchAccount={vi.fn()}
+        onAddAccount={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    ))
+    fireEvent.click(screen.getByText('Bluesky に投稿'))
+    await vi.waitFor(() => expect(onPost).toHaveBeenCalled())
+
+    unmount()
+    // アンマウント時の保存確定が走りきるのを待ってから、書き戻されていないことを見る
+    await new Promise(r => setTimeout(r, 100))
+    expect(store.draft).toBeUndefined()
+  })
+
   test('入力せず開いた時点の内容(autofill)も自動保存される', async () => {
     // defer:true だとマウント時の内容が保存されず、編集せずリロードすると消えるという回帰を防ぐ
     renderWithNewShare(true, 'Yahoo https://a.example')

@@ -1,13 +1,13 @@
 import { Agent } from '@atproto/api'
 import type { OAuthSession } from '@atproto/oauth-client-browser'
-import { createSignal } from 'solid-js'
+import { createSignal, onCleanup } from 'solid-js'
 
 import type { AccountInfo } from '../../lib/accounts'
-import { addStoredDid, removeStoredDid } from '../../lib/accounts'
-import { getOAuthClient } from '../../lib/client'
+import { addStoredDid, clearCurrentDid, getCurrentDid, removeStoredDid, setCurrentDid } from '../../lib/accounts'
+import { getOAuthClient, onSessionDeleted } from '../../lib/client'
 import { checkOAuthCallback, restoreSession, restoreSessionByDid } from '../../lib/session'
 
-export function createAccounts() {
+export function createAccounts(onSessionExpired?: () => void) {
   const [session, setSession] = createSignal<OAuthSession | null>(null)
   const [storedDids, setStoredDids] = createSignal<string[]>([])
   const [currentUserInfo, setCurrentUserInfo] = createSignal<AccountInfo | null>(null)
@@ -43,11 +43,15 @@ export function createAccounts() {
       setStoredDids(newDids)
       setSession(callbackSession)
       setCurrentUserInfo({ did: callbackSession.did, handle: callbackSession.did })
+      void setCurrentDid(callbackSession.did)
       void refreshProfiles(callbackSession, newDids)
       return callbackSession
     }
     let restored: OAuthSession | null = null
-    if (dids.length > 0) restored = await restoreSessionByDid(dids[0])
+    if (dids.length > 0) {
+      const current = await getCurrentDid()
+      restored = await restoreSessionByDid(current && dids.includes(current) ? current : dids[0])
+    }
     if (!restored) {
       restored = await restoreSession()
       if (restored) {
@@ -58,6 +62,7 @@ export function createAccounts() {
     if (restored) {
       setSession(restored)
       setCurrentUserInfo({ did: restored.did, handle: restored.did })
+      void setCurrentDid(restored.did)
       void refreshProfiles(restored, storedDids())
     }
     return restored
@@ -68,6 +73,7 @@ export function createAccounts() {
     const newDids = [...new Set([...storedDids(), s.did])]
     setStoredDids(newDids)
     setSession(s)
+    await setCurrentDid(s.did)
     await refreshProfiles(s, newDids)
   }
 
@@ -77,6 +83,7 @@ export function createAccounts() {
       setCurrentUserInfo({ did, handle: did })
       setOtherAccountInfos([])
       setSession(s)
+      await setCurrentDid(did)
       void refreshProfiles(s, storedDids())
     }
   }
@@ -97,14 +104,31 @@ export function createAccounts() {
         setCurrentUserInfo({ did: remaining[0], handle: remaining[0] })
         setOtherAccountInfos([])
         setSession(s)
+        await setCurrentDid(remaining[0])
         void refreshProfiles(s, remaining)
         return
       }
     }
+    await clearCurrentDid()
     setSession(null)
     setCurrentUserInfo(null)
     setOtherAccountInfos([])
   }
+
+  // セッションが失効・取り消しでライブラリに破棄されたとき。使用中アカウントなら、投稿しようとして
+  // 初めて失敗する前にログイン画面へ倒す。別アカウントなら一覧から取り除くだけ。
+  async function handleSessionDeleted(did: string) {
+    await removeStoredDid(did)
+    setStoredDids(prev => prev.filter(d => d !== did))
+    setOtherAccountInfos(prev => prev.filter(a => a.did !== did))
+    if (session()?.did !== did) return
+    await clearCurrentDid()
+    setSession(null)
+    setCurrentUserInfo(null)
+    onSessionExpired?.()
+  }
+
+  onCleanup(onSessionDeleted(handleSessionDeleted))
 
   return {
     session,

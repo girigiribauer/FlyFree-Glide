@@ -152,6 +152,8 @@ export default function ComposeScreen(props: Props) {
   // 本文・画像・チップの変更を storage.local へ自動保存（デバウンス）。投稿成功まで保持し、
   // 空になったら消す。予算超過の画像は保存対象外にして UI で注意喚起する。
   let saveTimer: ReturnType<typeof setTimeout> | undefined
+  // セッション失効でログイン画面へ倒れる等、デバウンスの完了前にアンマウントされても直前の入力を残す。
+  let pendingSave: (() => void) | undefined
   createEffect(on(
     [text, () => images.imageEntries(), selectedLangId, selectedReactionId, selectedLabelId],
     () => {
@@ -164,11 +166,19 @@ export default function ComposeScreen(props: Props) {
         images: images.imageEntries().map(e => ({ file: e.file, alt: e.alt })),
       }
       setImagesOverBudget(input.images.length > 0 && !imagesFitBudget(input.images))
+      const save = () => {
+        pendingSave = undefined
+        void (isDraftEmpty(input) ? clearDraft() : saveDraft(input))
+      }
       clearTimeout(saveTimer)
-      saveTimer = setTimeout(() => void (isDraftEmpty(input) ? clearDraft() : saveDraft(input)), 400)
+      pendingSave = save
+      saveTimer = setTimeout(save, 400)
     },
   ))
-  onCleanup(() => clearTimeout(saveTimer))
+  onCleanup(() => {
+    clearTimeout(saveTimer)
+    pendingSave?.()
+  })
 
   function togglePopup(name: OpenPopup) {
     setOpenPopup(prev => prev === name ? null : name)
@@ -404,6 +414,7 @@ export default function ComposeScreen(props: Props) {
       // 投稿成功で下書きを確定的にクリア。保留中の自動保存は先に止め、window が閉じる前に
       // storage からも消えるよう remove を待ってから onPost へ進む。
       clearTimeout(saveTimer)
+      pendingSave = undefined
       await clearDraft()
       batch(() => {
         setText('')

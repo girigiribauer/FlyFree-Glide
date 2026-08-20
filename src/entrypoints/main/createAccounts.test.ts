@@ -9,10 +9,17 @@ vi.mock('@atproto/api', () => ({ Agent: vi.fn() }))
 vi.mock('../../lib/accounts', () => ({
   addStoredDid: vi.fn().mockResolvedValue(undefined),
   removeStoredDid: vi.fn().mockResolvedValue(undefined),
+  getCurrentDid: vi.fn().mockResolvedValue(null),
+  setCurrentDid: vi.fn().mockResolvedValue(undefined),
+  clearCurrentDid: vi.fn().mockResolvedValue(undefined),
 }))
 vi.mock('../../lib/client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../lib/client')>()
-  return { ...actual, getOAuthClient: vi.fn().mockReturnValue({ revoke: vi.fn().mockResolvedValue(undefined) }) }
+  return {
+    ...actual,
+    getOAuthClient: vi.fn().mockReturnValue({ revoke: vi.fn().mockResolvedValue(undefined) }),
+    onSessionDeleted: vi.fn().mockReturnValue(() => {}),
+  }
 })
 vi.mock('../../lib/session', () => ({
   checkOAuthCallback: vi.fn().mockResolvedValue(null),
@@ -20,20 +27,29 @@ vi.mock('../../lib/session', () => ({
   restoreSessionByDid: vi.fn().mockResolvedValue(null),
 }))
 
-import { addStoredDid, removeStoredDid } from '../../lib/accounts'
-import { getOAuthClient } from '../../lib/client'
+import { addStoredDid, clearCurrentDid, getCurrentDid, removeStoredDid, setCurrentDid } from '../../lib/accounts'
+import { getOAuthClient, onSessionDeleted } from '../../lib/client'
 import { checkOAuthCallback, restoreSession, restoreSessionByDid } from '../../lib/session'
 
 const mockSession = (did: string) => ({ did }) as unknown as OAuthSession
 
-function withAccounts<T>(fn: (accounts: ReturnType<typeof createAccounts>) => Promise<T>): Promise<T> {
+function withAccounts<T>(
+  fn: (accounts: ReturnType<typeof createAccounts>) => Promise<T>,
+  onSessionExpired?: () => void,
+): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     createRoot(async dispose => {
-      try { resolve(await fn(createAccounts())) }
+      try { resolve(await fn(createAccounts(onSessionExpired))) }
       catch (e) { reject(e) }
       finally { dispose() }
     })
   })
+}
+
+function capturedSessionDeletedListener(): (did: string) => void | Promise<void> {
+  const listener = vi.mocked(onSessionDeleted).mock.calls[0]?.[0]
+  if (!listener) throw new Error('onSessionDeleted was not subscribed')
+  return listener
 }
 
 const defaultGetProfile = () =>
@@ -55,6 +71,10 @@ beforeEach(() => {
   vi.mocked(restoreSessionByDid).mockResolvedValue(null)
   vi.mocked(addStoredDid).mockResolvedValue(undefined)
   vi.mocked(removeStoredDid).mockResolvedValue(undefined)
+  vi.mocked(getCurrentDid).mockResolvedValue(null)
+  vi.mocked(setCurrentDid).mockResolvedValue(undefined)
+  vi.mocked(clearCurrentDid).mockResolvedValue(undefined)
+  vi.mocked(onSessionDeleted).mockReturnValue(() => {})
   vi.mocked(getOAuthClient).mockReturnValue({ revoke: vi.fn().mockResolvedValue(undefined) } as unknown as ReturnType<typeof getOAuthClient>)
 })
 
@@ -217,4 +237,96 @@ describe('createAccounts — refreshProfiles', () => {
       expect(accounts.otherAccountInfos()[0]).toMatchObject({ did: 'did:plc:other', handle: 'test.bsky.social' })
     })
   )
+})
+
+describe('createAccounts — 使用中アカウントの記憶', () => {
+  test('保存された DID があれば先頭ではなくそれを復元する', () =>
+    withAccounts(async accounts => {
+      vi.mocked(getCurrentDid).mockResolvedValue('did:plc:second')
+      vi.mocked(restoreSessionByDid).mockResolvedValue(mockSession('did:plc:second'))
+      await accounts.initialize(['did:plc:first', 'did:plc:second'])
+      expect(restoreSessionByDid).toHaveBeenCalledWith('did:plc:second')
+    })
+  )
+
+  test('保存された DID が一覧になければ先頭の DID を復元する', () =>
+    withAccounts(async accounts => {
+      vi.mocked(getCurrentDid).mockResolvedValue('did:plc:removed')
+      vi.mocked(restoreSessionByDid).mockResolvedValue(mockSession('did:plc:first'))
+      await accounts.initialize(['did:plc:first', 'did:plc:second'])
+      expect(restoreSessionByDid).toHaveBeenCalledWith('did:plc:first')
+    })
+  )
+
+  test('保存された DID がなければ先頭の DID を復元する', () =>
+    withAccounts(async accounts => {
+      vi.mocked(getCurrentDid).mockResolvedValue(null)
+      vi.mocked(restoreSessionByDid).mockResolvedValue(mockSession('did:plc:first'))
+      await accounts.initialize(['did:plc:first', 'did:plc:second'])
+      expect(restoreSessionByDid).toHaveBeenCalledWith('did:plc:first')
+    })
+  )
+
+  test('アカウントを切り替えると使用中アカウントが保存される', () =>
+    withAccounts(async accounts => {
+      vi.mocked(restoreSessionByDid).mockResolvedValue(mockSession('did:plc:other'))
+      await accounts.switchTo('did:plc:other')
+      expect(setCurrentDid).toHaveBeenCalledWith('did:plc:other')
+    })
+  )
+
+  test('ログインすると使用中アカウントが保存される', () =>
+    withAccounts(async accounts => {
+      await accounts.loginWith(mockSession('did:plc:new'))
+      expect(setCurrentDid).toHaveBeenCalledWith('did:plc:new')
+    })
+  )
+
+  test('ログアウトで次のアカウントに切り替わると保存が更新される', () =>
+    withAccounts(async accounts => {
+      vi.mocked(checkOAuthCallback).mockResolvedValue(mockSession('did:plc:first'))
+      await accounts.initialize(['did:plc:first', 'did:plc:second'])
+      vi.mocked(restoreSessionByDid).mockResolvedValue(mockSession('did:plc:second'))
+      await accounts.logout()
+      expect(setCurrentDid).toHaveBeenCalledWith('did:plc:second')
+    })
+  )
+
+  test('最後のアカウントをログアウトすると保存が消える', () =>
+    withAccounts(async accounts => {
+      vi.mocked(checkOAuthCallback).mockResolvedValue(mockSession('did:plc:only'))
+      await accounts.initialize([])
+      await accounts.logout()
+      expect(clearCurrentDid).toHaveBeenCalled()
+    })
+  )
+})
+
+describe('createAccounts — セッション失効', () => {
+  test('使用中セッションが破棄されたら再ログインを要求する', async () => {
+    const onSessionExpired = vi.fn()
+    await withAccounts(async accounts => {
+      vi.mocked(checkOAuthCallback).mockResolvedValue(mockSession('did:plc:dead'))
+      await accounts.initialize([])
+      await capturedSessionDeletedListener()('did:plc:dead')
+      expect(accounts.session()).toBeNull()
+      expect(accounts.currentUserInfo()).toBeNull()
+      expect(removeStoredDid).toHaveBeenCalledWith('did:plc:dead')
+      expect(clearCurrentDid).toHaveBeenCalled()
+      expect(onSessionExpired).toHaveBeenCalled()
+    }, onSessionExpired)
+  })
+
+  test('別アカウントのセッション破棄では使用中セッションを保持する', async () => {
+    const onSessionExpired = vi.fn()
+    await withAccounts(async accounts => {
+      const s = mockSession('did:plc:main')
+      vi.mocked(checkOAuthCallback).mockResolvedValue(s)
+      await accounts.initialize(['did:plc:main', 'did:plc:other'])
+      await capturedSessionDeletedListener()('did:plc:other')
+      expect(accounts.session()).toBe(s)
+      expect(removeStoredDid).toHaveBeenCalledWith('did:plc:other')
+      expect(onSessionExpired).not.toHaveBeenCalled()
+    }, onSessionExpired)
+  })
 })

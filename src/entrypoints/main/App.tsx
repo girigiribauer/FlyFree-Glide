@@ -21,8 +21,11 @@ type ModalState =
   | { kind: 'complete'; url: string; countdown: boolean }
 
 export default function App() {
-  const accounts = createAccounts()
   const [modal, setModal] = createSignal<ModalState>({ kind: 'none' })
+  // 投稿完了画面の表示中は、その結果を隠さないようログイン要求を割り込ませない。
+  const accounts = createAccounts(() =>
+    setModal(m => m.kind === 'complete' ? m : { kind: 'auth', closeable: false }),
+  )
   const [loading, setLoading] = createSignal(true)
   const [offline, setOffline] = createSignal(false)
   const [initialText, setInitialText] = createSignal('')
