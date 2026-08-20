@@ -67,6 +67,27 @@ describe('draft', () => {
     expect(await loadDraft()).toBeNull()
   })
 
+  test('保存できたら true を返す', async () => {
+    expect(await saveDraft(input({ text: 'ok' }))).toBe(true)
+  })
+
+  test('storage の書き込みが失敗したら例外にせず false を返す', async () => {
+    ;(browser.storage.local.set as ReturnType<typeof vi.fn>).mockRejectedValue(
+      new Error('QUOTA_BYTES quota exceeded'),
+    )
+    expect(await saveDraft(input({ text: 'あふれる' }))).toBe(false)
+  })
+
+  test('storage の読み出しが失敗したら null を返す', async () => {
+    ;(browser.storage.local.get as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('failed'))
+    expect(await loadDraft()).toBeNull()
+  })
+
+  test('storage の削除が失敗しても例外にならない', async () => {
+    ;(browser.storage.local.remove as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('failed'))
+    await expect(clearDraft()).resolves.toBeUndefined()
+  })
+
   test('isDraftEmpty はテキスト空白のみ・画像なしで true', () => {
     expect(isDraftEmpty(input({ text: '   ' }))).toBe(true)
     expect(isDraftEmpty(input({ text: 'hi' }))).toBe(false)

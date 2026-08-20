@@ -151,6 +151,17 @@ describe('ComposeScreen — 下書きの自動保存と復元（通し）', () =
     )
   })
 
+  test('保存に失敗したら注意書きを出す', async () => {
+    ;(browser.storage.local.set as ReturnType<typeof vi.fn>).mockRejectedValue(
+      new Error('QUOTA_BYTES quota exceeded'),
+    )
+    renderWithNewShare(true, '保存できない本文')
+    await vi.waitFor(
+      () => expect(screen.getByText('下書きを保存できませんでした。再読み込みで消えることがあります')).toBeInTheDocument(),
+      { timeout: 2000 },
+    )
+  })
+
   test('投稿成功後にアンマウントされても下書きは復活しない', async () => {
     const onPost = vi.fn()
     const { unmount } = render(() => (

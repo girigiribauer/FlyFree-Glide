@@ -54,6 +54,8 @@ export default function ComposeScreen(props: Props) {
   const [error, setError] = createSignal('')
   // 画像が保存予算を超えていて、下書き永続化の対象外になっている（＝再読み込みで消えうる）
   const [imagesOverBudget, setImagesOverBudget] = createSignal(false)
+  // storage への書き込みが失敗した（容量超過など）。同じく再読み込みで消えうる
+  const [draftSaveFailed, setDraftSaveFailed] = createSignal(false)
   const [openPopup, setOpenPopup] = createSignal<OpenPopup>(null)
   const [selectedLangId, setSelectedLangId] = createSignal(props.settings.langOptions[0]?.id ?? '')
   const [selectedReactionId, setSelectedReactionId] = createSignal(props.settings.reactionOptions[0]?.id ?? '')
@@ -168,7 +170,12 @@ export default function ComposeScreen(props: Props) {
       setImagesOverBudget(input.images.length > 0 && !imagesFitBudget(input.images))
       const save = () => {
         pendingSave = undefined
-        void (isDraftEmpty(input) ? clearDraft() : saveDraft(input))
+        if (isDraftEmpty(input)) {
+          setDraftSaveFailed(false)
+          void clearDraft()
+          return
+        }
+        void saveDraft(input).then(saved => setDraftSaveFailed(!saved))
       }
       clearTimeout(saveTimer)
       pendingSave = save
@@ -546,6 +553,9 @@ export default function ComposeScreen(props: Props) {
         </Show>
         <Show when={imagesOverBudget()}>
           <p class={styles.imagesBudgetNotice}>{t('draftImagesTooLarge')}</p>
+        </Show>
+        <Show when={draftSaveFailed()}>
+          <p class={styles.imagesBudgetNotice}>{t('draftSaveFailed')}</p>
         </Show>
 
         <Show when={showLinkCard()}>

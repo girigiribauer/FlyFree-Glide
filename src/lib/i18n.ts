@@ -40,6 +40,7 @@ const messages = {
     searching: '検索中...',
     noCandidates: '候補が見つかりません',
     draftImagesTooLarge: '画像が大きいため、再読み込みで消えることがあります',
+    draftSaveFailed: '下書きを保存できませんでした。再読み込みで消えることがあります',
     postButton: 'Bluesky に投稿',
     posting: '投稿しています...',
     // OptionsApp
@@ -135,6 +136,7 @@ const messages = {
     searching: 'Searching...',
     noCandidates: 'No results found',
     draftImagesTooLarge: 'Images are large and may be lost on reload',
+    draftSaveFailed: 'Could not save the draft; it may be lost on reload',
     postButton: 'Post to Bluesky',
     posting: 'Posting...',
     // OptionsApp

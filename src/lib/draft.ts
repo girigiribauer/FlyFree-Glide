@@ -45,31 +45,42 @@ export function imagesFitBudget(files: { file: File }[]): boolean {
   return files.reduce((sum, e) => sum + e.file.size, 0) <= IMAGE_BUDGET_BYTES
 }
 
-export async function saveDraft(input: DraftInput): Promise<void> {
-  const withinBudget = imagesFitBudget(input.images)
-  const images: DraftImage[] = withinBudget
-    ? await Promise.all(
-      input.images.map(async e => ({
-        data: uint8ToBase64(new Uint8Array(await e.file.arrayBuffer())),
-        mimeType: e.file.type,
-        name: e.file.name,
-        alt: e.alt,
-      })),
-    )
-    : []
-  const draft: StoredDraft = {
-    text: input.text,
-    langId: input.langId,
-    reactionId: input.reactionId,
-    labelId: input.labelId,
-    images,
+// storage への書き込みは容量超過などで失敗しうる（上限はブラウザによって異なる）。
+// 保存できたかどうかを返し、失敗を UI 側で伝えられるようにする。
+export async function saveDraft(input: DraftInput): Promise<boolean> {
+  try {
+    const withinBudget = imagesFitBudget(input.images)
+    const images: DraftImage[] = withinBudget
+      ? await Promise.all(
+        input.images.map(async e => ({
+          data: uint8ToBase64(new Uint8Array(await e.file.arrayBuffer())),
+          mimeType: e.file.type,
+          name: e.file.name,
+          alt: e.alt,
+        })),
+      )
+      : []
+    const draft: StoredDraft = {
+      text: input.text,
+      langId: input.langId,
+      reactionId: input.reactionId,
+      labelId: input.labelId,
+      images,
+    }
+    await browser.storage.local.set({ [KEY]: draft })
+    return true
+  } catch {
+    return false
   }
-  await browser.storage.local.set({ [KEY]: draft })
 }
 
 export async function loadDraft(): Promise<StoredDraft | null> {
-  const r = await browser.storage.local.get(KEY)
-  return (r[KEY] as StoredDraft | undefined) ?? null
+  try {
+    const r = await browser.storage.local.get(KEY)
+    return (r[KEY] as StoredDraft | undefined) ?? null
+  } catch {
+    return null
+  }
 }
 
 export function draftToFiles(draft: StoredDraft): { file: File; alt: string }[] {
@@ -80,5 +91,7 @@ export function draftToFiles(draft: StoredDraft): { file: File; alt: string }[] 
 }
 
 export async function clearDraft(): Promise<void> {
-  await browser.storage.local.remove(KEY)
+  try {
+    await browser.storage.local.remove(KEY)
+  } catch {}
 }
