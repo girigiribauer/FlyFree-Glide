@@ -3,9 +3,9 @@ import type { OAuthSession } from '@atproto/oauth-client-browser'
 import { createRoot } from 'solid-js'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
-import { addStoredDid, clearCurrentDid, getCurrentDid, removeStoredDid, setCurrentDid } from '../../lib/accounts'
+import { addStoredDid, clearCurrentDid, getCurrentDid, removeStoredDid, setCurrentDid, setLastHandle } from '../../lib/accounts'
 import { getOAuthClient, onSessionDeleted } from '../../lib/client'
-import { checkOAuthCallback, restoreSession, restoreSessionByDid } from '../../lib/session'
+import { checkOAuthCallback, needsTokenRefresh, restoreSession, restoreSessionByDid } from '../../lib/session'
 import { createAccounts } from './createAccounts'
 
 vi.mock('@atproto/api', () => ({ Agent: vi.fn() }))
@@ -15,6 +15,8 @@ vi.mock('../../lib/accounts', () => ({
   getCurrentDid: vi.fn().mockResolvedValue(null),
   setCurrentDid: vi.fn().mockResolvedValue(undefined),
   clearCurrentDid: vi.fn().mockResolvedValue(undefined),
+  getLastHandle: vi.fn().mockResolvedValue(''),
+  setLastHandle: vi.fn().mockResolvedValue(undefined),
 }))
 vi.mock('../../lib/client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../lib/client')>()
@@ -28,6 +30,7 @@ vi.mock('../../lib/session', () => ({
   checkOAuthCallback: vi.fn().mockResolvedValue(null),
   restoreSession: vi.fn().mockResolvedValue(null),
   restoreSessionByDid: vi.fn().mockResolvedValue(null),
+  needsTokenRefresh: vi.fn().mockResolvedValue(false),
 }))
 
 const mockSession = (did: string) => ({ did }) as unknown as OAuthSession
@@ -68,11 +71,13 @@ beforeEach(() => {
   vi.mocked(checkOAuthCallback).mockResolvedValue(null)
   vi.mocked(restoreSession).mockResolvedValue(null)
   vi.mocked(restoreSessionByDid).mockResolvedValue(null)
+  vi.mocked(needsTokenRefresh).mockResolvedValue(false)
   vi.mocked(addStoredDid).mockResolvedValue(undefined)
   vi.mocked(removeStoredDid).mockResolvedValue(undefined)
   vi.mocked(getCurrentDid).mockResolvedValue(null)
   vi.mocked(setCurrentDid).mockResolvedValue(undefined)
   vi.mocked(clearCurrentDid).mockResolvedValue(undefined)
+  vi.mocked(setLastHandle).mockResolvedValue(undefined)
   vi.mocked(onSessionDeleted).mockReturnValue(() => {})
   vi.mocked(getOAuthClient).mockReturnValue({ revoke: vi.fn().mockResolvedValue(undefined) } as unknown as ReturnType<typeof getOAuthClient>)
 })
@@ -266,6 +271,24 @@ describe('createAccounts — 使用中アカウントの記憶', () => {
     })
   )
 
+  test('プロフィール取得に成功したらハンドルを保存する', () =>
+    withAccounts(async accounts => {
+      vi.mocked(checkOAuthCallback).mockResolvedValue(mockSession('did:plc:test'))
+      await accounts.initialize([])
+      await vi.waitFor(() => expect(setLastHandle).toHaveBeenCalledWith('test.bsky.social'))
+    })
+  )
+
+  test('プロフィール取得に失敗したらハンドルを保存しない', () =>
+    withAccounts(async accounts => {
+      mockAgentWith(() => Promise.reject(new Error('network error')))
+      vi.mocked(checkOAuthCallback).mockResolvedValue(mockSession('did:plc:test'))
+      await accounts.initialize([])
+      await vi.waitFor(() => expect(accounts.currentUserInfo()).not.toBeNull())
+      expect(setLastHandle).not.toHaveBeenCalled()
+    })
+  )
+
   test('アカウントを切り替えると使用中アカウントが保存される', () =>
     withAccounts(async accounts => {
       vi.mocked(restoreSessionByDid).mockResolvedValue(mockSession('did:plc:other'))
@@ -297,6 +320,58 @@ describe('createAccounts — 使用中アカウントの記憶', () => {
       await accounts.initialize([])
       await accounts.logout()
       expect(clearCurrentDid).toHaveBeenCalled()
+    })
+  )
+})
+
+describe('createAccounts — 期限切れトークンでの起動', () => {
+  test('期限内ならプロフィール取得を待たずにセッションを返す', () =>
+    withAccounts(async accounts => {
+      vi.mocked(needsTokenRefresh).mockResolvedValue(false)
+      mockAgentWith(() => new Promise(() => {}))
+      const s = mockSession('did:plc:valid')
+      vi.mocked(restoreSessionByDid).mockResolvedValue(s)
+      expect(await accounts.initialize(['did:plc:valid'])).toBe(s)
+    })
+  )
+
+  test('期限切れなら更新の結果を待ち、失効していれば null を返す', () =>
+    withAccounts(async accounts => {
+      vi.mocked(needsTokenRefresh).mockResolvedValue(true)
+      mockAgentWith(async () => {
+        await capturedSessionDeletedListener()('did:plc:dead')
+        throw new Error('session deleted')
+      })
+      vi.mocked(restoreSessionByDid).mockResolvedValue(mockSession('did:plc:dead'))
+      expect(await accounts.initialize(['did:plc:dead'])).toBeNull()
+      expect(accounts.session()).toBeNull()
+    })
+  )
+
+  test('期限切れの更新が返ってこなくても、一定時間で投稿画面へ進む', async () => {
+    vi.useFakeTimers()
+    try {
+      await withAccounts(async accounts => {
+        vi.mocked(needsTokenRefresh).mockResolvedValue(true)
+        mockAgentWith(() => new Promise(() => {}))
+        const s = mockSession('did:plc:slow')
+        vi.mocked(restoreSessionByDid).mockResolvedValue(s)
+        const pending = accounts.initialize(['did:plc:slow'])
+        await vi.advanceTimersByTimeAsync(3000)
+        expect(await pending).toBe(s)
+      })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  test('期限切れでも更新に成功すればセッションを返す', () =>
+    withAccounts(async accounts => {
+      vi.mocked(needsTokenRefresh).mockResolvedValue(true)
+      const s = mockSession('did:plc:refreshed')
+      vi.mocked(restoreSessionByDid).mockResolvedValue(s)
+      expect(await accounts.initialize(['did:plc:refreshed'])).toBe(s)
+      expect(accounts.currentUserInfo()?.handle).toBe('test.bsky.social')
     })
   )
 })

@@ -6,7 +6,7 @@ import CompleteScreen from '../../components/CompleteScreen'
 import ComposeScreen from '../../components/ComposeScreen'
 import LoadingScreen from '../../components/LoadingScreen'
 import OfflineScreen from '../../components/OfflineScreen'
-import { getStoredDids } from '../../lib/accounts'
+import { getLastHandle, getStoredDids } from '../../lib/accounts'
 import { setLang } from '../../lib/i18n'
 import { composeInitialText } from '../../lib/initialText'
 import { DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings } from '../../lib/settings'
@@ -22,15 +22,21 @@ type ModalState =
 
 export default function App() {
   const [modal, setModal] = createSignal<ModalState>({ kind: 'none' })
-  // 投稿完了画面の表示中は、その結果を隠さないようログイン要求を割り込ませない。
-  const accounts = createAccounts(() =>
-    setModal(m => m.kind === 'complete' ? m : { kind: 'auth', closeable: false }),
-  )
   const [loading, setLoading] = createSignal(true)
   const [offline, setOffline] = createSignal(false)
   const [initialText, setInitialText] = createSignal('')
   // ツールバーからの新規シェア（pendingPage あり）か、リロード等の再マウントか。下書き復元の判定に使う。
   const [isNewShare, setIsNewShare] = createSignal(false)
+  const [lastHandle, setLastHandle] = createSignal('')
+
+  // 失効でログイン画面へ倒すとき。投稿完了画面の表示中は、その結果を隠さないよう割り込ませない。
+  // 再ログイン後の ComposeScreen は再マウントなので、新規シェア扱いのままだと下書きを捨ててしまう。
+  const accounts = createAccounts(() => {
+    // 起動中の失効はまだ投稿画面を出していないので、ツールバーからの新規シェア扱いを保つ。
+    if (!loading()) setIsNewShare(false)
+    setModal(m => m.kind === 'complete' ? m : { kind: 'auth', closeable: false })
+  })
+
   const [settings, setSettings] = createSignal<Settings>(DEFAULT_SETTINGS)
   const [pendingXDraft, setPendingXDraft] = createSignal<XDraft | null>(null)
 
@@ -50,6 +56,7 @@ export default function App() {
         browser.storage.session.get('pendingPage'),
         getStoredDids(),
         loadSettings().then(s => { setLang(s.uiLang); setSettings(s) }),
+        getLastHandle().then(setLastHandle),
       ])
       dids = storedDids
       const page = stored.pendingPage as { url?: string; title?: string } | undefined
@@ -150,6 +157,7 @@ export default function App() {
             {m => (
               <AuthModal
                 closeable={m().closeable}
+                initialHandle={lastHandle()}
                 onSuccess={handleAuthSuccess}
                 onClose={() => setModal({ kind: 'none' })}
               />

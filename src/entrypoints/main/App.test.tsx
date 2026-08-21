@@ -1,7 +1,10 @@
 import type { OAuthSession } from '@atproto/oauth-client-browser'
 import { fireEvent, render, screen } from '@solidjs/testing-library'
+import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
+import { startOAuthFlow } from '../../lib/auth'
+import { onSessionDeleted } from '../../lib/client'
 import { optimizeImage } from '../../lib/image'
 import { postToBluesky } from '../../lib/post'
 import { checkOAuthCallback, restoreSession, restoreSessionByDid } from '../../lib/session'
@@ -11,14 +14,23 @@ vi.mock('../../lib/session', () => ({
   checkOAuthCallback: vi.fn(),
   restoreSession: vi.fn(),
   restoreSessionByDid: vi.fn(),
+  needsTokenRefresh: vi.fn().mockResolvedValue(false),
 }))
 vi.mock('../../lib/post', () => ({
   postToBluesky: vi.fn().mockResolvedValue('https://bsky.app/profile/test/post/abc'),
 }))
 vi.mock('../../lib/client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../lib/client')>()
-  return { ...actual, getOAuthClient: vi.fn().mockReturnValue({ revoke: vi.fn() }) }
+  return {
+    ...actual,
+    getOAuthClient: vi.fn().mockReturnValue({ revoke: vi.fn() }),
+    onSessionDeleted: vi.fn().mockReturnValue(() => {}),
+  }
 })
+vi.mock('../../lib/auth', () => ({
+  OAuthCancelledError: class extends Error {},
+  startOAuthFlow: vi.fn(),
+}))
 vi.mock('../../lib/image', () => ({
   optimizeImage: vi.fn(),
 }))
@@ -306,5 +318,56 @@ describe('App — 投稿後の X 連携', () => {
     fireEvent.click(screen.getByText('Bluesky に投稿'))
     await vi.waitFor(() => expect(callOrder).toHaveLength(2))
     expect(callOrder).toEqual(['postToBluesky', 'openXCompose'])
+  })
+})
+
+describe('App — セッション失効からの復帰', () => {
+  let store: Record<string, unknown>
+
+  beforeEach(() => {
+    store = {}
+    ;(browser.storage.local.get as ReturnType<typeof vi.fn>).mockImplementation(
+      async (k: string) => (k in store ? { [k]: store[k] } : {}),
+    )
+    ;(browser.storage.local.set as ReturnType<typeof vi.fn>).mockImplementation(
+      async (o: Record<string, unknown>) => { Object.assign(store, o) },
+    )
+    ;(browser.storage.local.remove as ReturnType<typeof vi.fn>).mockImplementation(
+      async (k: string) => { delete store[k] },
+    )
+    vi.mocked(checkOAuthCallback).mockResolvedValue(null)
+    vi.mocked(restoreSession).mockResolvedValue(mockSession)
+    ;(browser.storage.session.get as ReturnType<typeof vi.fn>).mockResolvedValue({
+      pendingPage: { title: 'Test Page', url: 'https://example.com' },
+    })
+    ;(browser.storage.sync.get as ReturnType<typeof vi.fn>).mockResolvedValue({})
+  })
+
+  test('入力中に失効しても、再ログイン後に入力内容が戻る', async () => {
+    vi.mocked(startOAuthFlow).mockReturnValue({
+      promise: Promise.resolve(mockSession),
+      cancel: vi.fn(),
+    })
+
+    render(() => <App />)
+    await vi.waitFor(() => expect(screen.getByDisplayValue('Test Page https://example.com')).toBeInTheDocument())
+
+    const textarea = screen.getByDisplayValue('Test Page https://example.com') as HTMLTextAreaElement
+    await userEvent.type(textarea, ' 書きかけ')
+    await vi.waitFor(
+      () => expect((store.draft as { text?: string } | undefined)?.text).toContain('書きかけ'),
+      { timeout: 2000 },
+    )
+
+    const sessionDeleted = vi.mocked(onSessionDeleted).mock.calls.at(-1)![0]
+    await sessionDeleted(mockSession.did)
+    await vi.waitFor(() => expect(screen.getByText('Bluesky でログイン')).toBeInTheDocument())
+
+    fireEvent.input(screen.getByPlaceholderText('example.bsky.social'), { target: { value: 'test.bsky.social' } })
+    fireEvent.click(screen.getByText('Bluesky でログイン'))
+    await vi.waitFor(
+      () => expect(screen.getByDisplayValue('Test Page https://example.com 書きかけ')).toBeInTheDocument(),
+      { timeout: 2000 },
+    )
   })
 })

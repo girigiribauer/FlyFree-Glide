@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 import { getOAuthClient } from './client'
 import { extractCallbackParams } from './oauth'
-import { checkOAuthCallback, restoreSession, restoreSessionByDid } from './session'
+import { checkOAuthCallback, needsTokenRefresh, restoreSession, restoreSessionByDid } from './session'
 
 vi.mock('./client', () => ({
   OAUTH_CALLBACK_URL: 'https://example.com/oauth/callback',
@@ -21,6 +21,40 @@ const mockSession = { did: 'did:plc:test' } as unknown as OAuthSession
 const CALLBACK_URL = 'https://example.com/oauth/callback'
 
 beforeEach(() => vi.clearAllMocks())
+
+describe('needsTokenRefresh', () => {
+  function sessionWith(getTokenInfo: () => Promise<unknown>): OAuthSession {
+    return { did: 'did:plc:test', getTokenInfo: vi.fn().mockImplementation(getTokenInfo) } as unknown as OAuthSession
+  }
+
+  const at = (offsetMs: number) => ({ expiresAt: new Date(Date.now() + offsetMs) })
+
+  test('期限を過ぎていれば true を返す', async () => {
+    expect(await needsTokenRefresh(sessionWith(() => Promise.resolve(at(-1000))))).toBe(true)
+  })
+
+  test('期限内でも更新が走る猶予（40秒）に入っていれば true を返す', async () => {
+    expect(await needsTokenRefresh(sessionWith(() => Promise.resolve(at(30_000))))).toBe(true)
+  })
+
+  test('猶予より先ならまだ更新は走らないので false を返す', async () => {
+    expect(await needsTokenRefresh(sessionWith(() => Promise.resolve(at(60_000))))).toBe(false)
+  })
+
+  test('期限が不明なら false を返す', async () => {
+    expect(await needsTokenRefresh(sessionWith(() => Promise.resolve({ expiresAt: undefined })))).toBe(false)
+  })
+
+  test('通信を伴わない問い合わせ（refresh=false）で判定する', async () => {
+    const s = sessionWith(() => Promise.resolve(at(-1000)))
+    await needsTokenRefresh(s)
+    expect(s.getTokenInfo).toHaveBeenCalledWith(false)
+  })
+
+  test('取得に失敗したら false を返す', async () => {
+    expect(await needsTokenRefresh(sessionWith(() => Promise.reject(new Error('failed'))))).toBe(false)
+  })
+})
 
 describe('checkOAuthCallback', () => {
   test('コールバック URL のタブがなければ null を返す', async () => {

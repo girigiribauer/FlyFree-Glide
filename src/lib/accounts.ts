@@ -35,3 +35,15 @@ export async function setCurrentDid(did: string): Promise<void> {
 export async function clearCurrentDid(): Promise<void> {
   await browser.storage.local.remove(CURRENT_DID_KEY)
 }
+
+// 直近に使ったアカウントのハンドル。ログイン画面の初期値に使う（DID しか残っていないと打ち直しになる）。
+const LAST_HANDLE_KEY = 'lastHandle'
+
+export async function getLastHandle(): Promise<string> {
+  const result = await browser.storage.local.get(LAST_HANDLE_KEY)
+  return (result[LAST_HANDLE_KEY] as string | undefined) ?? ''
+}
+
+export async function setLastHandle(handle: string): Promise<void> {
+  await browser.storage.local.set({ [LAST_HANDLE_KEY]: handle })
+}

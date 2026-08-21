@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
-import { addStoredDid, clearCurrentDid, getCurrentDid, getStoredDids, removeStoredDid, setCurrentDid } from './accounts'
+import { addStoredDid, clearCurrentDid, getCurrentDid, getLastHandle, getStoredDids, removeStoredDid, setCurrentDid, setLastHandle } from './accounts'
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -91,5 +91,23 @@ describe('使用中アカウント', () => {
   test('保存を削除する', async () => {
     await clearCurrentDid()
     expect(browser.storage.local.remove).toHaveBeenCalledWith('currentDid')
+  })
+})
+
+describe('直近のハンドル', () => {
+  test('保存がなければ空文字を返す', async () => {
+    expect(await getLastHandle()).toBe('')
+  })
+
+  test('保存済みのハンドルを返す', async () => {
+    ;(browser.storage.local.get as ReturnType<typeof vi.fn>).mockResolvedValue({
+      lastHandle: 'alice.bsky.social',
+    })
+    expect(await getLastHandle()).toBe('alice.bsky.social')
+  })
+
+  test('ハンドルを保存する', async () => {
+    await setLastHandle('alice.bsky.social')
+    expect(browser.storage.local.set).toHaveBeenCalledWith({ lastHandle: 'alice.bsky.social' })
   })
 })

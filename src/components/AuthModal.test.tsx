@@ -32,6 +32,19 @@ function inputPds(value: string) {
   fireEvent.input(screen.getByPlaceholderText(PDS_INPUT_PLACEHOLDER), { target: { value } })
 }
 
+describe('AuthModal — 直近のハンドル', () => {
+  test('initialHandle があれば初期値として入る', () => {
+    render(() => <AuthModal closeable={false} initialHandle="alice.bsky.social" onSuccess={vi.fn()} onClose={vi.fn()} />)
+    expect(screen.getByPlaceholderText(HANDLE_INPUT_PLACEHOLDER)).toHaveValue('alice.bsky.social')
+    expect(screen.getByText('Bluesky でログイン')).not.toBeDisabled()
+  })
+
+  test('initialHandle がなければ空のまま', () => {
+    renderModal()
+    expect(screen.getByPlaceholderText(HANDLE_INPUT_PLACEHOLDER)).toHaveValue('')
+  })
+})
+
 describe('AuthModal — ログインボタンの活性制御', () => {
   test('handle が空のとき無効', () => {
     renderModal()

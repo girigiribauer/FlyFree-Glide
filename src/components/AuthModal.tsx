@@ -8,12 +8,14 @@ import { CaretIcon, CloseIcon } from './Icons'
 
 interface Props {
   closeable: boolean
+  // 直近に使っていたアカウントのハンドル。失効などで再ログインを求めるとき打ち直しにさせない。
+  initialHandle?: string
   onSuccess: (session: OAuthSession) => void
   onClose: () => void
 }
 
 export default function AuthModal(props: Props) {
-  const [handle, setHandle] = createSignal('')
+  const [handle, setHandle] = createSignal(props.initialHandle ?? '')
   const [pds, setPds] = createSignal('bsky.social')
   const [showPds, setShowPds] = createSignal(false)
   const [authorizing, setAuthorizing] = createSignal(false)

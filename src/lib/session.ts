@@ -31,6 +31,22 @@ export async function restoreSession(): Promise<OAuthSession | null> {
   }
 }
 
+// ライブラリは期限の 10 秒前＋最大 30 秒のゆらぎで更新に踏み切る（session-getter の isStale）。
+// その最大値に合わせておかないと、「まだ切れていない」と判断した直後に更新が走る隙間ができる。
+const REFRESH_LEEWAY_MS = 40_000
+
+// 次の API 呼び出しでトークン更新が走るかどうか。期限は手元の tokenSet にあるので通信しない
+// （refresh=false は保存値をそのまま読む指定）。
+export async function needsTokenRefresh(session: OAuthSession): Promise<boolean> {
+  try {
+    const { expiresAt } = await session.getTokenInfo(false)
+    if (!expiresAt) return false
+    return expiresAt.getTime() < Date.now() + REFRESH_LEEWAY_MS
+  } catch {
+    return false
+  }
+}
+
 export async function restoreSessionByDid(did: string): Promise<OAuthSession | null> {
   try {
     // refresh=false で保存済みトークンを即返す。失効チェーン（DID/メタデータ再解決＋トークン更新の

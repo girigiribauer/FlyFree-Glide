@@ -157,7 +157,7 @@ describe('ComposeScreen — 下書きの自動保存と復元（通し）', () =
     )
     renderWithNewShare(true, '保存できない本文')
     await vi.waitFor(
-      () => expect(screen.getByText('下書きを保存できませんでした。再読み込みで消えることがあります')).toBeInTheDocument(),
+      () => expect(screen.getByText('入力内容を保存できませんでした。再読み込みで消えることがあります')).toBeInTheDocument(),
       { timeout: 2000 },
     )
   })

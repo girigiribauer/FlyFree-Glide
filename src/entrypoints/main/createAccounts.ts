@@ -3,9 +3,20 @@ import type { OAuthSession } from '@atproto/oauth-client-browser'
 import { createSignal, onCleanup } from 'solid-js'
 
 import type { AccountInfo } from '../../lib/accounts'
-import { addStoredDid, clearCurrentDid, getCurrentDid, removeStoredDid, setCurrentDid } from '../../lib/accounts'
+import { addStoredDid, clearCurrentDid, getCurrentDid, removeStoredDid, setCurrentDid, setLastHandle } from '../../lib/accounts'
 import { getOAuthClient, onSessionDeleted } from '../../lib/client'
-import { checkOAuthCallback, restoreSession, restoreSessionByDid } from '../../lib/session'
+import { checkOAuthCallback, needsTokenRefresh, restoreSession, restoreSessionByDid } from '../../lib/session'
+
+// 更新を待つのは期限切れ起動のときだけだが、回線が遅いとスプラッシュのまま止まって見える。
+// 上限を超えたら待つのをやめて投稿画面へ進み、更新は裏で続ける（従来の挙動に戻る）。
+const STARTUP_REFRESH_TIMEOUT_MS = 3000
+
+function withTimeout(task: Promise<unknown>, ms: number): Promise<void> {
+  return new Promise(resolve => {
+    const timer = setTimeout(resolve, ms)
+    void task.catch(() => {}).finally(() => { clearTimeout(timer); resolve() })
+  })
+}
 
 export function createAccounts(onSessionExpired?: () => void) {
   const [session, setSession] = createSignal<OAuthSession | null>(null)
@@ -18,6 +29,7 @@ export function createAccounts(onSessionExpired?: () => void) {
     try {
       const res = await agent.getProfile({ actor: s.did })
       setCurrentUserInfo({ did: s.did, handle: res.data.handle, avatarUrl: res.data.avatar })
+      void setLastHandle(res.data.handle).catch(() => {})
     } catch {
       setCurrentUserInfo({ did: s.did, handle: s.did })
     }
@@ -63,9 +75,16 @@ export function createAccounts(onSessionExpired?: () => void) {
       setSession(restored)
       setCurrentUserInfo({ did: restored.did, handle: restored.did })
       void setCurrentDid(restored.did)
-      void refreshProfiles(restored, storedDids())
+      // アクセストークンが切れているなら更新が要るのは確定なので、結果が出るまで待つ。先に投稿画面を
+      // 出してから失効で引っ込めると、書きかけを持って行かれる。期限内なら従来どおり待たずに進む。
+      if (await needsTokenRefresh(restored)) {
+        await withTimeout(refreshProfiles(restored, storedDids()), STARTUP_REFRESH_TIMEOUT_MS)
+      } else {
+        void refreshProfiles(restored, storedDids())
+      }
     }
-    return restored
+    // 待っている間に失効していれば handleSessionDeleted がセッションを落としている
+    return session()
   }
 
   async function loginWith(s: OAuthSession) {
