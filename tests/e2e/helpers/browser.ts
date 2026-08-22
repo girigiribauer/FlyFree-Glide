@@ -8,8 +8,8 @@ import StealthPlugin from 'puppeteer-extra-plugin-stealth'
 const chromeExtPath = path.resolve('.output/chrome-mv3')
 const ffExtPath = path.resolve('.output/firefox-mv3')
 
-const chromeUserDataDir = path.resolve('tests/e2e/.userdata/chrome')
-const firefoxUserDataDir = path.resolve('tests/e2e/.userdata/firefox')
+const chromeUserDataDir = path.resolve('temp/e2e-userdata/chrome')
+const firefoxUserDataDir = path.resolve('temp/e2e-userdata/firefox')
 
 const FF_RDP_PORT = 56432
 

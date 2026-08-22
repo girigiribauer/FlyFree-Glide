@@ -9,6 +9,7 @@ export default defineConfig({
     exclude: ['tests/e2e/**', 'node_modules/**'],
     coverage: {
       provider: 'v8',
+      reportsDirectory: './temp/coverage',
       include: ['src/**/*.{ts,tsx}'],
       exclude: ['src/**/*.test.*', 'src/**/*.d.ts', 'src/**/index.html', 'src/**/main.tsx'],
     },

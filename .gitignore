@@ -1,12 +1,8 @@
 node_modules/
 .output/
 .wxt/
-dist/
-coverage/
 *.local
 .env
 .env.*
 !.env.example
-tests/e2e/.userdata/
-tests/e2e/.auth/
-test-results/
+temp/
