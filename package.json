@@ -26,7 +26,7 @@
     "@atproto/oauth-client-browser": "^0.3.42",
     "@emoji-mart/data": "^1.2.1",
     "emoji-mart": "^5.6.0",
-    "solid-js": "^1.9.0"
+    "solid-js": "^1.9.20"
   },
   "devDependencies": {
     "@playwright/test": "^1.60.0",
@@ -35,15 +35,15 @@
     "@testing-library/user-event": "^14.6.1",
     "@types/chrome": "^0.0.287",
     "@vitest/coverage-v8": "^4.1.8",
-    "eslint": "^10.4.0",
+    "eslint": "^10.16.0",
     "eslint-plugin-simple-import-sort": "^13.0.0",
     "jsdom": "^29.1.1",
     "playwright-extra": "^4.3.6",
     "puppeteer-extra-plugin-stealth": "^2.11.2",
     "typescript": "^5.7.0",
-    "typescript-eslint": "^8.60.0",
+    "typescript-eslint": "^8.74.0",
     "vite-plugin-solid": "^2.11.0",
-    "vitest": "^4.1.7",
-    "wxt": "^0.20.0"
+    "vitest": "^4.1.11",
+    "wxt": "^0.21.5"
   }
 }
